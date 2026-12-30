@@ -1,5 +1,5 @@
 import { useEffect, useEffectEvent, useState } from 'react'
-import { useLocation, useSearchParams } from 'react-router'
+import { useLocation, useNavigationType, useSearchParams } from 'react-router'
 import {
   cleanSearch,
   readFilters,
@@ -17,25 +17,39 @@ type Draft = {
   isOwnEntry: boolean
 }
 
+/**
+ * Whether the browser is already at another history entry than the one on
+ * screen: the address changes before React renders the page for it. The router
+ * writes each entry's key in the browser's history, but not for the first one.
+ * A router in memory writes nothing there.
+ */
+function hasLeft(key: string): boolean {
+  const entry = window.history.state as { key?: string } | null
+  return entry !== null && (entry.key ?? 'default') !== key
+}
+
 /** The address is the only source of the filters; this adds the text being typed. */
 export function useStatementFilters() {
   const [params, setParams] = useSearchParams()
   const { key, state } = useLocation() as { key: string; state: { typedIn?: string } | null }
+  const navigationType = useNavigationType()
   const filters = readFilters(params)
   const [stored, setDraft] = useState<Draft | null>(null)
 
   let draft = stored
   if (stored && stored.key !== key) {
     // The address changed. If this field did it, the text goes on, with whatever
-    // was typed since; if anything else did, the text is old.
-    draft = state?.typedIn === stored.key ? { ...stored, key, isOwnEntry: true } : null
+    // was typed since; if anything else did, the text is old. Back and Forward
+    // (POP) reach entries that this field created long ago.
+    const isOwn = navigationType !== 'POP' && state?.typedIn === stored.key
+    draft = isOwn ? { ...stored, key, isOwnEntry: true } : null
     setDraft(draft)
   }
   const typed = draft ? cleanSearch(draft.text) : filters.search
   const isPending = typed !== filters.search
 
   function commitSearch() {
-    if (!isPending) return
+    if (!isPending || hasLeft(key)) return
     setParams(writeFilters({ ...filters, search: typed }), {
       replace: draft?.isOwnEntry,
       state: { typedIn: key },
@@ -47,13 +61,7 @@ export function useStatementFilters() {
   useEffect(() => {
     if (!isPending) return
     const timer = setTimeout(() => commitLater(), searchDelayMs)
-    // Going back changes the address before React renders the page for it.
-    const cancel = () => clearTimeout(timer)
-    window.addEventListener('popstate', cancel)
-    return () => {
-      cancel()
-      window.removeEventListener('popstate', cancel)
-    }
+    return () => clearTimeout(timer)
   }, [isPending, typed, key])
 
   /** Every change is a history entry, and takes the text still being typed along. */

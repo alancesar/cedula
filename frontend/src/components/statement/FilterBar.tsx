@@ -71,6 +71,7 @@ export function FilterBar({
           all="Todas as tags"
           value={tag}
           options={tags}
+          isSame={sameTag}
           onChange={(name) => change({ tag: name })}
         />
       </div>
@@ -106,7 +107,8 @@ function pendingText(count = 0): string {
   return count === 1 ? 'Só 1 sem categoria' : `Só os ${count} sem categoria`
 }
 
-const sameName = (one: string, other: string) =>
+/** The API's rule for tags: only case differs. Categories must be exact. */
+const sameTag = (one: string, other: string) =>
   one.normalize('NFC').toLowerCase() === other.normalize('NFC').toLowerCase()
 
 /** A menu of names, which can be any text: "=" tells them from the first option. */
@@ -116,6 +118,7 @@ function NameSelect({
   all,
   value,
   options,
+  isSame = Object.is,
   onChange,
 }: {
   ref: Ref<HTMLButtonElement>
@@ -123,12 +126,12 @@ function NameSelect({
   all: string
   value: string | null
   options: UseQueryResult<string[]>
+  isSame?: (one: string, other: string) => boolean
   onChange: (value: string | null) => void
 }) {
   const names = options.data ?? []
-  // The address can have another spelling of a tag, or a name that is not listed.
-  const chosen =
-    value === null ? null : (names.find((name) => sameName(name, value)) ?? value)
+  // The address can have a name that is not listed.
+  const chosen = value === null ? null : (names.find((name) => isSame(name, value)) ?? value)
 
   return (
     <Select

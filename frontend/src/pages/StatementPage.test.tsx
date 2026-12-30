@@ -1,7 +1,7 @@
 import { focusManager, QueryClientProvider } from '@tanstack/react-query'
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { StrictMode } from 'react'
-import { createMemoryRouter, RouterProvider } from 'react-router'
+import { createBrowserRouter, createMemoryRouter, RouterProvider } from 'react-router'
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { AppLayout } from '@/components/AppLayout'
 import { createQueryClient } from '@/lib/query-client'
@@ -153,25 +153,28 @@ beforeEach(() => {
 afterEach(() => {
   cleanup()
   focusManager.setFocused(undefined)
+  // The routers in memory must not find what a browser one left.
+  window.history.replaceState(null, '', '/')
   vi.useRealTimers()
   vi.unstubAllGlobals()
 })
 
 const settle = (ms = 0) => act(async () => void (await vi.advanceTimersByTimeAsync(ms)))
 
-async function open(...entries: string[]) {
-  const router = createMemoryRouter(
-    [
-      {
-        element: <AppLayout />,
-        children: [
-          { path: '/extrato', element: <StatementPage />, handle: { uploadLink: 'always' } },
-          { path: '/categorias', element: <h1>Outra página</h1>, handle: { uploadLink: 'always' } },
-        ],
-      },
+const table = [
+  {
+    element: <AppLayout />,
+    children: [
+      { path: '/extrato', element: <StatementPage />, handle: { uploadLink: 'always' } },
+      { path: '/categorias', element: <h1>Outra página</h1>, handle: { uploadLink: 'always' } },
     ],
-    { initialEntries: entries.length ? entries : ['/extrato'] },
-  )
+  },
+]
+
+const open = (...entries: string[]) =>
+  show(createMemoryRouter(table, { initialEntries: entries.length ? entries : ['/extrato'] }))
+
+async function show(router: ReturnType<typeof createMemoryRouter>) {
   const queryClient = createQueryClient()
   render(
     <StrictMode>
@@ -372,6 +375,19 @@ describe('filtros', () => {
     expect(screen.getByRole('table')).toBeTruthy()
   })
 
+  test('a categoria do endereço com outra grafia não passa pela do menu', async () => {
+    override = (path, params) =>
+      path === '/api/transactions' && params.get('category') === 'mercado'
+        ? { body: { code: 'unknown_category', detail: 'Recusado.' }, status: 404 }
+        : undefined
+    const { url } = await open('/extrato?categoria=mercado')
+    expect(status()).toBe('Esta categoria não existe mais')
+    expect(select('Categoria').textContent).toBe('mercado')
+    await choose('Categoria', 'Mercado')
+    expect(url()).toBe('?categoria=Mercado')
+    expect(names()).toEqual(['Quitanda do Porto'])
+  })
+
   test('a tag do endereço com outra grafia é a do menu', async () => {
     override = (path) => (path === '/api/transactions' ? { body: filtered(store['2027-03'], new URLSearchParams({ tag: 'feira' })) } : undefined)
     await open('/extrato?tag=FEIRA')
@@ -485,6 +501,36 @@ describe('busca', () => {
     expect(field().value).toBe('')
   })
 
+  test('avançar não leva o texto digitado depois de voltar', async () => {
+    const { url, go } = await open()
+    field().focus()
+    type('lumen')
+    await settle(300)
+    await go(-1)
+    type('vila')
+    await settle(100)
+    await go(1)
+    await settle(1000)
+    expect(url()).toBe('?busca=lumen')
+    expect(field().value).toBe('lumen')
+  })
+
+  test('nem o campo que ficou vazio apaga a busca para a qual se avança', async () => {
+    const { url, go } = await open()
+    field().focus()
+    type('lumen')
+    await settle(300)
+    await go(-1)
+    type('v')
+    await settle(100)
+    type('')
+    await settle(5000)
+    await go(1)
+    await settle(1000)
+    expect(url()).toBe('?busca=lumen')
+    expect(field().value).toBe('lumen')
+  })
+
   test('uma nova visita ao campo cria outra entrada', async () => {
     const { url, go } = await open()
     field().focus()
@@ -529,20 +575,63 @@ describe('busca', () => {
     expect(field().value).toBe('')
   })
 
-  test('nem o voltar do navegador, antes de a tela mudar', async () => {
-    const { url } = await open()
-    type('vila')
-    window.dispatchEvent(new PopStateEvent('popstate'))
-    await settle(1000)
-    expect(url()).toBe('')
-  })
-
   test('nem depois de sair da página', async () => {
     const { router } = await open()
     type('vila')
     await act(async () => router.navigate('/categorias'))
     await settle(1000)
     expect(router.state.location).toMatchObject({ pathname: '/categorias', search: '' })
+  })
+
+  // The address changes before React renders the page for it. In these, the time
+  // of the pending search comes exactly in between.
+  describe('o texto pendente, com o endereço já trocado e a tela ainda não', () => {
+    async function openInBrowser() {
+      window.history.replaceState(null, '', '/extrato')
+      const router = createBrowserRouter(table)
+      await show(router)
+      field().focus()
+      type('lumen')
+      await settle(300)
+      expect(window.location.search).toBe('?busca=lumen')
+      type('vila')
+      return router
+    }
+
+    test('não traz de volta quem saiu da página', async () => {
+      const router = await openInBrowser()
+      void router.navigate('/categorias')
+      for (let turn = 0; turn < 50; turn++) await Promise.resolve()
+      expect(window.location.pathname).toBe('/categorias')
+      expect(field()).toBeTruthy()
+      vi.advanceTimersByTime(300)
+
+      await settle(1000)
+      expect(window.location.pathname + window.location.search).toBe('/categorias')
+      router.dispose()
+    })
+
+    test('não vale para a entrada à qual o navegador voltou', async () => {
+      const router = await openInBrowser()
+      const changed = new Promise<void>((resolve) => {
+        const onChange = () => {
+          expect(window.location.search).toBe('')
+          vi.advanceTimersByTime(300)
+          resolve()
+        }
+        // Before the page hears of it.
+        window.addEventListener('popstate', onChange, { capture: true, once: true })
+      })
+      await act(async () => {
+        window.history.back()
+        await changed
+      })
+
+      await settle(1000)
+      expect(window.location.search).toBe('')
+      expect(field().value).toBe('')
+      router.dispose()
+    })
   })
 
   test('uma resposta atrasada não substitui a mais nova', async () => {
@@ -688,6 +777,20 @@ describe('erros e atualização', () => {
 
     expect(within(strip()).getByText('R$ 7,00')).toBeTruthy()
     expect(names()).toEqual(['Livraria Nova'])
+  })
+
+  test('se só a contagem não bate, também lê as duas de novo', async () => {
+    const [first] = store['2027-03']
+    const refund = group(line('Quitanda do Porto', -first.amount_cents), line('IOF', 0, { type: 'iof' }))
+    store['2027-03'] = [first, refund]
+    const old = summary('2027-03', [group(line('Livraria Nova', 0))])
+    expect(old.total_cents).toBe(summary('2027-03', store['2027-03']).total_cents)
+    let reads = 0
+    override = (path) => (path === '/api/statements' && reads++ < 2 ? { body: [old] } : undefined)
+    await open()
+
+    expect(within(strip()).getByText('3 lançamentos')).toBeTruthy()
+    expect(names()).toHaveLength(3)
   })
 
   test('se o mês some entre as duas respostas, diz que não há fatura', async () => {
