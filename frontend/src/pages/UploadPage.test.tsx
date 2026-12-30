@@ -183,7 +183,9 @@ describe('importar', () => {
     await imports()[0].answer(stored(), 201)
 
     expect(screen.getByText('Fatura de dezembro de 2026 importada')).toBeTruthy()
-    expect(screen.getByRole('link', { name: 'Ver fatura' }).getAttribute('href')).toBe('/extrato')
+    expect(screen.getByRole('link', { name: 'Ver fatura' }).getAttribute('href')).toBe(
+      '/extrato?mes=2026-12',
+    )
     expect(button('Enviar outro arquivo')).toBeTruthy()
   })
 
@@ -410,6 +412,15 @@ describe('arquivo repetido', () => {
     expect(screen.getByRole('link', { name: 'Ver fatura' })).toBeTruthy()
   })
 
+  test('"Ver fatura" abre o mês em que o arquivo está gravado', async () => {
+    open()
+    await pickAndPreview({ ...repeated, current_statement: { ...current, month: '2026-11' } })
+
+    expect(screen.getByRole('link', { name: 'Ver fatura' }).getAttribute('href')).toBe(
+      '/extrato?mes=2026-11',
+    )
+  })
+
   test('escolher outro arquivo abre o seletor', async () => {
     open()
     await pickAndPreview(repeated)
@@ -505,6 +516,8 @@ describe('resposta da importação perdida', () => {
     await imports()[0].fail()
     expect(screen.getByRole('alert').textContent).toContain('Não deu para confirmar a importação')
     expect(pageText()).not.toContain('Nada foi alterado')
+    // Already: the user may leave without verifying.
+    expect(invalidate).toHaveBeenCalledOnce()
 
     fireEvent.click(button('Verificar'))
     await calls[2].answer(repeated)
@@ -512,7 +525,7 @@ describe('resposta da importação perdida', () => {
     expect(screen.getByText(text)).toBeTruthy()
     expect(pageText()).not.toContain('Este arquivo já foi importado')
     expect(pageText()).not.toContain('Já importada')
-    expect(invalidate).toHaveBeenCalledOnce()
+    expect(invalidate).toHaveBeenCalledTimes(2)
     expect(imports()).toHaveLength(1)
   })
 

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
+import { ApiError } from '@/lib/api'
 import {
-  ApiError,
   importStatement,
   previewStatement,
   type StatementPreview,
@@ -162,6 +162,8 @@ export function useStatementUpload() {
     } catch (error) {
       const request = { selection, month, lostImport }
       if (!(error instanceof ApiError)) {
+        // It may have been stored, and the user may leave without verifying.
+        void queryClient.invalidateQueries()
         show({
           phase: 'failed',
           ...request,
