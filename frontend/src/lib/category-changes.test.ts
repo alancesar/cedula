@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'vitest'
-import { judge, removalText } from './category-changes'
+import type { Change } from './categories-api'
+import { judge, removalText, reportOf, type Answer } from './category-changes'
 
 const before = ['Mercado', 'Pets', 'Ajustes']
 
@@ -48,4 +49,67 @@ test.each([
   [0, 0, 'Nenhum lançamento nem estabelecimento usa esta categoria.'],
 ])('a pergunta com %i lançamentos e %i estabelecimentos', (transactions, merchants, text) => {
   expect(removalText(transactions, merchants)).toBe(text)
+})
+
+describe('o que é dito cabe no que se sabe, em todas as combinações', () => {
+  const changes: Change[] = [
+    { kind: 'create', name: 'Bichos' },
+    { kind: 'rename', name: 'Pets', newName: 'Bichos' },
+    { kind: 'remove', name: 'Pets', transactionCount: 1, merchantCount: 1 },
+  ]
+  const answers: Answer[] = [
+    'saved',
+    'lost',
+    ...['unknown_category', 'category_exists', 'category_changed', 'system_category', 'database_busy'].map(
+      (code) => ({ code, message: 'Recusada.' }),
+    ),
+  ]
+  // Every state in which the list can be read. One where the category went away, or
+  // the new name came up, is also what an older change that lands late leaves.
+  const lists = [true, false].flatMap((hasOld) =>
+    [true, false].map((hasNew) => ['Mercado', ...(hasOld ? ['Pets'] : []), ...(hasNew ? ['Bichos'] : [])]),
+  )
+  const cases = changes.flatMap((change) =>
+    answers.flatMap((answer) =>
+      [['Mercado', 'Pets'], ['Mercado', 'Pets', 'Bichos']].flatMap((before) =>
+        [...lists, null].map((now) => ({ change, answer, before, now })),
+      ),
+    ),
+  )
+
+  test.each(cases)('$change.kind, $answer, antes $before, agora $now', (facts) => {
+    const { change, answer, before, now } = facts
+    const report = reportOf(facts)
+    const said = 'title' in report ? `${report.title}. ${report.text}` : report.text
+    const code = typeof answer === 'object' ? answer.code : null
+    const isLost = answer === 'lost'
+    const hasOld = now?.includes('Pets')
+    const hasNew = now?.includes('Bichos')
+    const isNew = !before.includes('Bichos')
+
+    const isProven =
+      isLost &&
+      now !== null &&
+      { create: hasNew && isNew, rename: !hasOld && hasNew && isNew, remove: !hasOld && (!hasNew || !isNew) }[
+        change.kind
+      ]
+    expect(report.kind === 'saved').toBe(answer === 'saved' || isProven)
+    // Each claim, and the only facts that allow it.
+    const claims: [RegExp, boolean | undefined][] = [
+      [/mudança foi salva\.|criada\.|agora se chama|removida\./, answer === 'saved' || isProven],
+      [/não existe mais/, code === 'unknown_category' || hasOld === false],
+      [/continua/, isLost && hasOld],
+      [/não está na lista|não aparece como salva/, isLost && (change.kind === 'create' ? hasNew === false : hasOld)],
+      [/pode ter sido salva ou não/, isLost && now === null],
+      [/a lista não mostra/, isLost && now !== null],
+      // The API compares the numbers of a category that exists, and only then.
+      [/nada foi removido/i, code === 'category_changed'],
+      // Nothing settles these: an older change may still land, and so may another tab's.
+      [/não foi salv|nada foi (alterado|salvo)|em outro lugar|outra aba/i, false],
+    ]
+    for (const [claim, isAllowed] of claims) {
+      if (claim.test(said)) expect(isAllowed, `${said} (${claim})`).toBe(true)
+    }
+    if (code !== null) expect(said).toMatch(/Recusada|não existe mais|Os números mudaram/)
+  })
 })

@@ -13,7 +13,7 @@ import { useRowFocus } from '@/lib/use-row-focus'
 
 export function CategoriesPage() {
   const changes = useCategoryChanges()
-  const { summary, error, created, problems, saved, focus } = changes
+  const { summary, error, created, notices, saved, focus } = changes
   const isBusy = changes.busy !== null
 
   // Before useRowFocus, which only acts when the focus is still lost.
@@ -101,16 +101,16 @@ export function CategoriesPage() {
             </Notice>
           </div>
         )}
-        {problems.map((problem) => (
-          <div key={problem.id} className="pt-5">
-            <Notice role="alert" title={problem.title}>
-              <p className="wrap-anywhere">{problem.text}</p>
+        {notices.map((notice) => (
+          <div key={notice.id} className="pt-5">
+            <Notice role="alert" title={notice.title}>
+              <p className="wrap-anywhere">{notice.text}</p>
               <div className="mt-3 flex gap-2.5">
-                {problem.unverified && (
+                {notice.canVerify && (
                   <ActionButton
                     size="default"
-                    isBlocked={isBusy}
-                    onClick={() => void changes.verifyAgain(problem)}
+                    isBlocked={changes.isFetching}
+                    onClick={() => void changes.refetch()}
                   >
                     Verificar
                   </ActionButton>
@@ -118,7 +118,7 @@ export function CategoriesPage() {
                 <Button
                   variant="outline"
                   className="border-foreground bg-card"
-                  onClick={() => changes.dismiss(problem.id)}
+                  onClick={() => changes.dismiss(notice.id)}
                 >
                   Fechar aviso
                 </Button>

@@ -2,7 +2,7 @@ import { useEffect, useRef, type ComponentProps, type KeyboardEvent, type MouseE
 import { ActionButton } from '@/components/ActionButton'
 import { NameField } from '@/components/categories/NameField'
 import type { CategoriesSummary, CategorySummary } from '@/lib/categories-api'
-import { removalText } from '@/lib/category-changes'
+import { newNumbersText, removalText } from '@/lib/category-changes'
 import { formatAmount } from '@/lib/money'
 import { monthName } from '@/lib/statement-text'
 import type { CategoryChanges, OpenRow } from '@/lib/use-category-changes'
@@ -267,7 +267,7 @@ function QuestionRow({ open, changes }: { open: OpenRow; changes: CategoryChange
           <div>
             {open.numbers !== 'shown' && (
               <p role="alert" className="font-semibold text-destructive">
-                {`Os números mudaram, e nada foi removido. ${isUnread ? 'Não foi possível ler os novos.' : 'Confira de novo.'}`}
+                {newNumbersText(isUnread)}
               </p>
             )}
             <p id={`pergunta-${open.id}`} className="wrap-anywhere">

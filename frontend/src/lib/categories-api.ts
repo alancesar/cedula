@@ -30,12 +30,9 @@ export type Change =
 
 const path = '/api/categories'
 
-export const readSummary = (signal?: AbortSignal) =>
-  request<CategoriesSummary>(`${path}/summary`, {}, signal)
-
 export const categoriesSummaryQuery = queryOptions({
   queryKey: ['categories', 'summary'],
-  queryFn: ({ signal }) => readSummary(signal),
+  queryFn: ({ signal }) => request<CategoriesSummary>(`${path}/summary`, {}, signal),
 })
 
 export async function sendChange(change: Change): Promise<void> {

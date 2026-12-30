@@ -384,14 +384,14 @@ describe('renomear', () => {
     expect(names()).toEqual(['Lazer', 'Nova', 'Moradia', 'Pets', 'Ajustes'])
   })
 
-  test('se a categoria não existe mais, diz o que não foi salvo', async () => {
+  test('se a categoria não existe mais, diz o que tinha sido digitado', async () => {
     await open()
     await press(button('Renomear Pets'))
     await type(renameField('Pets'), 'Bichos')
     store = store.filter(({ name }) => name !== 'Pets')
     await key('Enter')
     expect(alert()).toContain('A categoria Pets não existe mais')
-    expect(alert()).toContain('“Bichos” não foi salvo')
+    expect(alert()).toContain('O nome digitado foi “Bichos”.')
     expect(names()).toEqual(['Moradia', 'Lazer', 'Ajustes'])
     expect(focused()).toBe(button('Renomear Lazer'))
     // Opening another row does not take the message away.
@@ -408,7 +408,7 @@ describe('renomear', () => {
     await type(renameField('Pets'), 'Bichos')
     store = store.filter(({ name }) => name !== 'Pets')
     await refetch()
-    expect(alert()).toContain('“Bichos” não foi salvo')
+    expect(alert()).toContain('O nome digitado foi “Bichos”.')
     expect(writes).toHaveLength(0)
     expect(focused()).toBe(button('Renomear Lazer'))
   })
@@ -647,10 +647,42 @@ describe('sem resposta e sem como saber, nada diz que não foi salvo', () => {
     find('Pets').name = 'Bichos'
     await refetch()
 
-    expect(alerts()[1]).toContain('A categoria Pets não existe mais')
-    expect(alerts()[1]).toContain('talvez pela mudança que ficou sem resposta')
+    expect(screen.queryByRole('alert')).toBeNull()
+    expect(text()).toContain('mas a mudança foi salva. Pets agora se chama Bichos.')
+  })
+
+  test('também com a linha fechada e aberta de novo', async () => {
+    failures = ['lost']
+    await open()
+    await press(button('Renomear Pets'))
+    await type(renameField('Pets'), 'Bichos')
+    await key('Enter')
+    await key('Escape')
+    await press(button('Renomear Pets'))
+    await type(renameField('Pets'), 'Bichos')
+    find('Pets').name = 'Bichos'
+    await refetch()
+
     expect(text()).not.toContain('não foi salvo')
     expect(text()).not.toContain('em outro lugar')
+    expect(screen.queryByRole('alert')).toBeNull()
+    expect(text()).toContain('mas a mudança foi salva. Pets agora se chama Bichos.')
+    expect(writes).toHaveLength(1)
+  })
+
+  test('o que foi digitado depois não some calado', async () => {
+    failures = ['lost']
+    await open()
+    await press(button('Renomear Pets'))
+    await type(renameField('Pets'), 'Bichos')
+    await key('Enter')
+    await type(renameField('Pets'), 'Animais')
+    find('Pets').name = 'Bichos'
+    await refetch()
+
+    expect(alerts()).toEqual([
+      'A categoria Pets não existe maisConfira a lista. O nome digitado foi “Animais”.Fechar aviso',
+    ])
   })
 
   test('a que ficou sem leitura, com o aviso já fechado', async () => {
@@ -666,8 +698,59 @@ describe('sem resposta e sem como saber, nada diz que não foi salvo', () => {
     await refetch()
 
     expect(names()).toContain('Bichos')
-    expect(alert()).toContain('talvez pela mudança que ficou sem resposta')
+    expect(alert()).toContain('A categoria Pets não existe mais')
+    expect(alert()).toContain('O nome digitado foi “Bichos”.')
     expect(text()).not.toContain('não foi salvo')
+  })
+})
+
+describe('uma categoria tem no máximo um aviso, e o mais novo vale', () => {
+  const alerts = () => screen.getAllByRole('alert').map((each) => each.textContent)
+  const gone = 'A categoria Pets não existe maisConfira a lista.Fechar aviso'
+  const removePets = async () => {
+    await readQuestion()
+    await press(button('Remover'))
+  }
+
+  test('confirmar a remoção do que outra aba já removeu', async () => {
+    await open()
+    await press(button('Remover Pets'))
+    store = store.filter(({ name }) => name !== 'Pets')
+    await removePets()
+    expect(alerts()).toEqual([gone])
+    expect(focused()).toBe(button('Remover Lazer'))
+  })
+
+  test('confirmar de novo a remoção sem resposta, que chegou atrasada', async () => {
+    failures = ['lost']
+    await open()
+    await press(button('Remover Pets'))
+    await removePets()
+    expect(alert()).toContain('Pets continua na lista')
+    store = store.filter(({ name }) => name !== 'Pets')
+    await press(button('Remover'))
+    expect(alerts()).toEqual([gone])
+  })
+
+  test('tentar de novo, com sucesso, tira o aviso de que não tinha sido salva', async () => {
+    failures = ['lost', undefined, 'lost']
+    await open()
+    await press(button('Renomear Pets'))
+    await type(renameField('Pets'), 'Bichos')
+    await key('Enter')
+    expect(alert()).toContain('A mudança não aparece como salva')
+    await key('Enter')
+    expect(text()).toContain('Pets agora se chama Bichos.')
+    expect(screen.queryByRole('alert')).toBeNull()
+
+    // A notice about another category stays.
+    await type(field(), 'Viagem')
+    await key('Enter')
+    await press(button('Renomear Bichos'))
+    await type(renameField('Bichos'), 'Animais')
+    await key('Enter')
+    expect(names()).toContain('Animais')
+    expect(alert()).toContain('“Viagem” não está na lista')
   })
 })
 

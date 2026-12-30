@@ -25,43 +25,96 @@ export function judge(change: Change, before: string[], now: string[]): Verdict 
   return now.every((name) => before.includes(name)) ? 'saved' : 'unknown'
 }
 
-export function savedText(change: Change): string {
-  if (change.kind === 'create') return `Categoria ${cleanName(change.name)} criada.`
-  if (change.kind === 'rename') return `${change.name} agora se chama ${cleanName(change.newName)}.`
-  return `Categoria ${change.name} removida.`
+/** What came back for a change: nothing at all is `lost`. */
+export type Answer = 'saved' | 'lost' | { code: string; message: string }
+
+export type Facts = {
+  change: Change
+  answer: Answer
+  /** The names on screen when it was sent. */
+  before: string[]
+  /** The names stored after it, or null if they could not be read. */
+  now: string[] | null
 }
 
-function changeText(change: Change): string {
-  if (change.kind === 'create') return `a criação de “${cleanName(change.name)}”`
-  if (change.kind === 'rename') {
-    return `a mudança de ${change.name} para “${cleanName(change.newName)}”`
+type Text = { title: string; text: string }
+
+export type Report =
+  /** `name` is the category's name from now on. */
+  | { kind: 'saved'; text: string; name: string }
+  | ({ kind: 'notice'; canVerify?: boolean } & Text)
+  /** For where the name was typed. */
+  | { kind: 'field'; text: string }
+  /** The question about the removal comes back. */
+  | { kind: 'new-numbers'; text: string }
+
+/** The category that a change is about, as it was called before it. */
+export const nameOf = ({ kind, name }: Change) => (kind === 'create' ? cleanName(name) : name)
+
+/**
+ * The only place that says whether something was saved or removed, and only when
+ * the facts settle it. An older change without an answer can still be saved at any
+ * time, so a refusal says that this one was refused, not that nothing changed.
+ */
+export function reportOf({ change, answer, before, now }: Facts): Report {
+  const { kind } = change
+  const name = nameOf(change)
+  const newName = kind === 'rename' ? cleanName(change.newName) : name
+  if (answer === 'saved' || answer === 'lost') {
+    const verdict = answer === 'saved' ? 'saved' : now === null ? 'unread' : judge(change, before, now)
+    if (verdict === 'saved') {
+      const saved = {
+        create: `Categoria ${name} criada.`,
+        rename: `${name} agora se chama ${newName}.`,
+        remove: `Categoria ${name} removida.`,
+      }[kind]
+      const start = answer === 'lost' ? 'O aplicativo não respondeu, mas a mudança foi salva. ' : ''
+      return { kind: 'saved', text: start + saved, name: newName }
+    }
+    const start = 'O aplicativo não respondeu, e'
+    if (verdict === 'not-saved') {
+      const list = {
+        create: `“${name}” não está na lista`,
+        rename: `${name} continua com o mesmo nome`,
+        remove: `${name} continua na lista`,
+      }[kind]
+      const title = 'A mudança não aparece como salva'
+      return { kind: 'notice', title, text: `${start} ${list}. Tente de novo.` }
+    }
+    const what = {
+      create: `a criação de “${name}”`,
+      rename: `a mudança de ${name} para “${newName}”`,
+      remove: `a remoção de ${name}`,
+    }[kind]
+    const title = 'Não deu para confirmar a mudança'
+    return verdict === 'unread'
+      ? { kind: 'notice', title, text: `${start} ${what} pode ter sido salva ou não.`, canVerify: true }
+      : {
+          kind: 'notice',
+          title,
+          text: `${start} a lista não mostra se ${what} foi salva. Confira antes de tentar de novo.`,
+        }
   }
-  return `a remoção de ${change.name}`
+  const isGone = answer.code === 'unknown_category' || (now !== null && !now.includes(name))
+  if (kind !== 'create' && isGone) return { kind: 'notice', ...goneNotice(name, newName) }
+  if (kind !== 'remove') return { kind: 'field', text: answer.message }
+  if (answer.code === 'category_changed') {
+    return { kind: 'new-numbers', text: newNumbersText(now === null) }
+  }
+  return { kind: 'notice', title: `A remoção de ${name} foi recusada`, text: answer.message }
 }
 
-/** What to say when nothing answered. `unread` is when the list did not come either. */
-export function lostText(
-  change: Change,
-  result: 'not-saved' | 'unknown' | 'unread',
-): { title: string; text: string } {
-  const start = 'O aplicativo não respondeu, e'
-  if (result === 'not-saved') {
-    const now =
-      change.kind === 'create'
-        ? `“${cleanName(change.name)}” não está na lista`
-        : change.kind === 'rename'
-          ? `${change.name} continua com o mesmo nome`
-          : `${change.name} continua na lista`
-    return { title: 'A mudança não aparece como salva', text: `${start} ${now}. Tente de novo.` }
-  }
+/** `typed` is what was in the name's field, which goes away with the row. */
+export function goneNotice(name: string, typed: string): Text {
+  const text = cleanName(typed)
   return {
-    title: 'Não deu para confirmar a mudança',
-    text:
-      result === 'unread'
-        ? `${start} ${changeText(change)} pode ter sido salva ou não.`
-        : `${start} a lista não mostra se ${changeText(change)} foi salva. Confira antes de tentar de novo.`,
+    title: `A categoria ${name} não existe mais`,
+    text: `Confira a lista.${text === '' || text === name ? '' : ` O nome digitado foi “${text}”.`}`,
   }
 }
+
+export const newNumbersText = (isUnread: boolean) =>
+  `Os números mudaram, e nada foi removido. ${isUnread ? 'Não foi possível ler os novos.' : 'Confira de novo.'}`
 
 /** What a removal takes away, in every statement and in the merchants' memory. */
 export function removalText(transactionCount: number, merchantCount: number): string {

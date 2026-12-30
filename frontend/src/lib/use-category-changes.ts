@@ -3,13 +3,12 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { ApiError } from '@/lib/api'
 import {
   categoriesSummaryQuery,
-  readSummary,
   sendChange,
   type CategoriesSummary,
   type CategorySummary,
   type Change,
 } from '@/lib/categories-api'
-import { judge, lostText, savedText, type Verdict } from '@/lib/category-changes'
+import { goneNotice, nameOf, reportOf, type Answer } from '@/lib/category-changes'
 import { cleanName } from '@/lib/names'
 
 /** The row being renamed or whose removal is being asked about. */
@@ -27,18 +26,18 @@ export type OpenRow = {
    * `unread` while the new ones could not be read: `category` still has the old.
    */
   numbers: 'shown' | 'new' | 'unread'
-  /** A change of this category had no answer: it may still turn out to be saved. */
-  isUncertain: boolean
 }
 
-type Unverified = { change: Change; before: string[]; readAt: number }
-
-export type Problem = {
+/** A category has at most one, about the last thing known of it. */
+export type Notice = {
   id: number
+  about: string
   title: string
   text: string
-  /** Asks again what is stored. A change is never sent again by itself. */
-  unverified?: Unverified
+  /** Its text depends on what is stored, and could not be decided yet. */
+  canVerify?: boolean
+  /** A change without an answer: each new reading decides again what to say. */
+  lost?: { change: Change; before: string[] }
 }
 
 /** Where the keyboard goes next, if the user has not taken it elsewhere. */
@@ -56,11 +55,9 @@ type State = {
   /** What stays on screen meanwhile, so that everything changes at once. */
   held: CategoriesSummary | null
   saved: { id: number; text: string } | null
-  problems: Problem[]
+  notices: Notice[]
   focus: FocusTarget | null
 }
-
-type Outcome = { result: Verdict | 'unread' } | { result: 'refused'; error: ApiError }
 
 const initial: State = {
   open: null,
@@ -68,7 +65,7 @@ const initial: State = {
   busy: null,
   held: null,
   saved: null,
-  problems: [],
+  notices: [],
   focus: null,
 }
 
@@ -127,7 +124,6 @@ export function useCategoryChanges() {
         text: category.name,
         error: null,
         numbers: 'shown',
-        isUncertain: false,
       },
     })
   }
@@ -189,116 +185,62 @@ export function useCategoryChanges() {
   async function send(change: Change) {
     if (!data) return
     const before = namesOf(data)
-    update({
-      busy: change,
-      held: data,
-      saved: null,
-      // What is stored will no longer tell whether the older change was saved.
-      problems: latest.current.problems.map(({ id, title, text }) => ({ id, title, text })),
-    })
-    let outcome: Outcome
-    let wasLost = false
+    update({ busy: change, held: data, saved: null })
+    let answer: Answer = 'saved'
     try {
       await sendChange(change)
-      outcome = { result: 'saved' }
     } catch (cause) {
-      wasLost = !(cause instanceof ApiError)
-      outcome =
-        cause instanceof ApiError ? { result: 'refused', error: cause } : await verify(change, before)
+      answer = cause instanceof ApiError ? { code: cause.code, message: cause.message } : 'lost'
     }
-    await finish(change, before, outcome, wasLost)
-  }
-
-  /** Reads what is stored after an answer was lost. */
-  async function verify(change: Change, before: string[]): Promise<Outcome> {
-    // Nobody is left to be told.
-    if (!isHere.current) return { result: 'unread' }
-    try {
-      return { result: judge(change, before, namesOf(await readSummary())) }
-    } catch {
-      return { result: 'unread' }
-    }
-  }
-
-  /** From the button, when not even the reading had an answer. */
-  async function verifyAgain({ id, unverified }: Problem) {
-    const { busy, problems } = latest.current
-    if (busy || !unverified || !problems.some((each) => each.id === id)) return
-    const { change, before } = unverified
-    update({ busy: change, held: data ?? null, problems: without(problems, id) })
-    await finish(change, before, await verify(change, before), true)
-  }
-
-  async function finish(change: Change, before: string[], outcome: Outcome, wasLost: boolean) {
     // Even when the user left, and after a refusal: the screen may be outdated.
     await queryClient.invalidateQueries()
-    if (!isHere.current) return
-    const isKnown = outcome.result === 'saved' || outcome.result === 'refused'
-    const now = freshSummary()
-    // This reading is newer, and the change may have been saved only now.
-    if (!isKnown && now) outcome = { result: judge(change, before, namesOf(now)) }
-    conclude(change, before, outcome, wasLost)
+    if (isHere.current) settle(change, before, answer)
   }
 
-  function conclude(change: Change, before: string[], outcome: Outcome, wasLost: boolean) {
+  /** Shows what is known of a change, instead of what was known of its category. */
+  function settle(change: Change, before: string[], answer: Answer) {
     const now = freshSummary()
-    const { open, created, problems } = latest.current
-    const next: Partial<State> = { busy: null, held: null }
-    // Typed text stays wherever it is until its change is known to be saved.
-    if (change.kind === 'create') next.focus = { id: ++lastId, kind: 'new-name' }
-    else if (open) next.focus = { id: ++lastId, kind: 'open-row' }
-
-    if (outcome.result === 'saved') {
-      const text = savedText(change)
-      next.saved = {
-        id: ++lastId,
-        text: wasLost ? `O aplicativo não respondeu, mas a mudança foi salva. ${text}` : text,
-      }
+    const { open, created, notices } = latest.current
+    const report = reportOf({ change, answer, before, now: now && namesOf(now) })
+    const about = nameOf(change)
+    const next: Partial<State> = {
+      busy: null,
+      held: null,
+      notices: notices.filter(
+        (each) => each.about !== about && !(report.kind === 'saved' && each.about === report.name),
+      ),
+      focus:
+        change.kind === 'create'
+          ? { id: ++lastId, kind: 'new-name' }
+          : open && { id: ++lastId, kind: 'open-row' },
+    }
+    // Typed text stays in its field until it is saved, or its category is gone.
+    const isOpen = change.kind !== 'create' && open?.category.name === change.name
+    if (report.kind === 'saved') {
+      next.saved = { id: ++lastId, text: report.text }
       if (change.kind === 'create') {
-        // After "Verificar", the field may have another name already.
         if (created.text === change.name) next.created = { text: '', error: null }
-      } else {
-        if (open?.category.name === change.name) next.open = null
-        next.focus =
-          change.kind === 'rename'
-            ? { id: ++lastId, kind: 'row', name: cleanName(change.newName) }
-            : null
+      } else if (isOpen && (change.kind === 'remove' ? open.kind === 'remove' : open.text === change.newName)) {
+        next.open = null
       }
-    } else if (outcome.result !== 'refused') {
-      const unverified = { change, before, readAt: summaryState()?.dataUpdatedAt ?? 0 }
-      if (change.kind !== 'create' && open?.category.name === change.name) {
-        const isGone = now !== null && !namesOf(now).includes(change.name)
-        // The notice below says all that is known about a row that is gone.
-        next.open = isGone ? null : { ...open, isUncertain: true }
-      }
-      next.problems = [
-        ...problems,
-        {
-          id: ++lastId,
-          ...lostText(change, outcome.result),
-          ...(outcome.result === 'unread' && { unverified }),
-        },
-      ]
+      if (change.kind === 'rename') next.focus = { id: ++lastId, kind: 'row', name: report.name }
+    } else if (report.kind === 'notice') {
+      const { title, text, canVerify } = report
+      const lost = answer === 'lost' ? { change, before } : undefined
+      next.notices!.push({ id: ++lastId, about, title, text, canVerify, lost })
+      if (isOpen && now && !namesOf(now).includes(change.name)) next.open = null
+    } else if (report.kind === 'new-numbers') {
+      if (isOpen) next.open = askAgain(open, now)
+      next.focus = null
     } else if (change.kind === 'create') {
-      next.created = { ...created, error: outcome.error.message }
-    } else if (open?.kind === 'rename') {
-      next.open = { ...open, error: outcome.error.message }
-    } else {
-      if (open && outcome.error.code === 'category_changed') {
-        // Another question, which has to be read and answered again.
-        next.open = askAgain(open, now)
-        next.focus = null
-      } else {
-        next.problems = [
-          ...problems,
-          { id: ++lastId, title: 'Nada foi removido', text: outcome.error.message },
-        ]
-      }
+      next.created = { ...created, error: report.text }
+    } else if (isOpen) {
+      next.open = { ...open, error: report.text }
     }
     update(next)
   }
 
-  /** If the category is gone, `reviewList` says so. */
+  /** Another question, which has to be read and answered again. */
   function askAgain(open: OpenRow, now: CategoriesSummary | null): OpenRow {
     const category = now?.categories.find(({ name }) => name === open.category.name)
     return {
@@ -310,42 +252,31 @@ export function useCategoryChanges() {
   }
 
   /** When the list is read again, whatever the reason. */
-  const reviewList = useEffectEvent(() => {
-    const { busy, problems } = latest.current
-    if (busy || !data) return
-    const lost = problems.find(({ unverified }) => unverified)
-    if (lost?.unverified && lost.unverified.readAt !== dataUpdatedAt) {
-      const { change, before } = lost.unverified
-      update({ problems: without(problems, lost.id) })
-      conclude(change, before, { result: judge(change, before, namesOf(data)) }, true)
+  const review = useEffectEvent(() => {
+    const now = freshSummary()
+    if (latest.current.busy || !now) return
+    for (const { lost, text } of latest.current.notices) {
+      if (!lost) continue
+      const report = reportOf({ ...lost, answer: 'lost', now: namesOf(now) })
+      if (report.text !== text) settle(lost.change, lost.before, 'lost')
     }
-    const row = latest.current.open
-    if (!row) return
-    if (namesOf(data).includes(row.category.name)) {
-      const now = freshSummary()
-      if (row.numbers === 'unread' && now) update({ open: askAgain(row, now) })
+    const { open, notices } = latest.current
+    if (!open) return
+    const { name } = open.category
+    if (namesOf(now).includes(name)) {
+      if (open.numbers === 'unread') update({ open: askAgain(open, now) })
       return
     }
-    const typed = cleanName(row.text)
-    const isUnsaved = row.kind === 'rename' && typed !== '' && typed !== row.category.name
-    update({
-      open: null,
-      problems: [
-        ...latest.current.problems,
-        {
-          id: ++lastId,
-          title: `A categoria ${row.category.name} não existe mais`,
-          text: row.isUncertain
-            ? 'Ela foi removida ou renomeada, talvez pela mudança que ficou sem resposta. Confira a lista.'
-            : `Ela foi removida ou renomeada em outro lugar.${isUnsaved ? ` “${typed}” não foi salvo.` : ''}`,
-        },
-      ],
-    })
+    // What is said of a lost change already counts with the category being gone.
+    const isSaid = notices.some(({ about, lost }) => lost && about === name)
+    const others = notices.filter(({ about }) => about !== name)
+    const notice = { id: ++lastId, about: name, ...goneNotice(name, open.text) }
+    update({ open: null, notices: isSaid ? notices : [...others, notice] })
   })
-  useEffect(() => reviewList(), [dataUpdatedAt, state.busy])
+  useEffect(() => review(), [dataUpdatedAt, state.busy])
 
   function dismiss(id: number) {
-    update({ problems: without(latest.current.problems, id) })
+    update({ notices: latest.current.notices.filter((each) => each.id !== id) })
   }
 
   const dismissSaved = useCallback((id: number) => {
@@ -374,7 +305,6 @@ export function useCategoryChanges() {
     create,
     rename,
     remove,
-    verifyAgain,
     dismiss,
   }
 }
@@ -393,7 +323,3 @@ function inOrder(categories: CategorySummary[], open: OpenRow | null): CategoryS
 }
 
 const namesOf = ({ categories }: CategoriesSummary) => categories.map(({ name }) => name)
-
-function without(problems: Problem[], id: number): Problem[] {
-  return problems.filter((each) => each.id !== id)
-}
