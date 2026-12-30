@@ -63,6 +63,7 @@ export function SelectionBar({
           current={isSame ? first.category : null}
           canRemove={groups.some(({ category }) => category !== null)}
           isLocked={isLocked}
+          isSaving={isSaving}
           onMenuOpenChange={onMenuOpenChange}
           onChoose={(category) => edits.submit({ kind: 'category', groups, category })}
         >

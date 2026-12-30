@@ -57,13 +57,6 @@ export function useStatementFilters() {
     })
   }
 
-  const commitLater = useEffectEvent(commitSearch)
-  useEffect(() => {
-    if (!isPending) return
-    const timer = setTimeout(() => commitLater(), searchDelayMs)
-    return () => clearTimeout(timer)
-  }, [isPending, typed, key])
-
   /** Every change is a history entry, and takes the text still being typed along. */
   function change(changes: Partial<StatementFilters>) {
     setParams(writeFilters({ ...filters, search: typed, ...changes }), {
@@ -80,9 +73,24 @@ export function useStatementFilters() {
       type: (text: string) =>
         setDraft((now) => ({ text, key, isOwnEntry: now?.key === key && now.isOwnEntry })),
       commit: commitSearch,
+      /** Tells one text not yet applied from another. Null when there is none. */
+      pending: isPending ? `${key} ${typed}` : null,
       startVisit: () => setDraft((now) => now && { ...now, isOwnEntry: false }),
     },
   }
 }
 
 export type StatementFiltersControl = ReturnType<typeof useStatementFilters>
+
+/**
+ * Applies the typed text some time after the last key. Not while the user is
+ * leaving: it would be a navigation, and cancel that one. Leaving drops the text.
+ */
+export function useDelayedSearch({ pending, commit }: StatementFiltersControl['search'], isLeaving: boolean) {
+  const commitLater = useEffectEvent(commit)
+  useEffect(() => {
+    if (pending === null || isLeaving) return
+    const timer = setTimeout(() => commitLater(), searchDelayMs)
+    return () => clearTimeout(timer)
+  }, [pending, isLeaving])
+}

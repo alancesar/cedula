@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { PickerContent, usePicker } from '@/components/statement/Picker'
+import { lockText, PickerContent, usePicker } from '@/components/statement/Picker'
 import { CommandGroup, CommandItem } from '@/components/ui/command'
 import { Popover } from '@/components/ui/popover'
 import { findNames } from '@/lib/fold'
@@ -13,6 +13,7 @@ export function CategoryPicker({
   hasDifferentIof = false,
   canRemove,
   isLocked,
+  isSaving,
   onMenuOpenChange,
   onChoose,
 }: {
@@ -22,8 +23,10 @@ export function CategoryPicker({
   hasDifferentIof?: boolean
   canRemove: boolean
   isLocked: boolean
+  isSaving: boolean
   onMenuOpenChange: (isOpen: boolean) => void
-  onChoose: (category: string | null) => void
+  /** Returns whether the choice was taken. If not, the menu stays open and says why. */
+  onChoose: (category: string | null) => boolean
 }) {
   const [text, setText] = useState('')
   const { popover } = usePicker(isLocked, onMenuOpenChange, () => setText(''))
@@ -32,8 +35,7 @@ export function CategoryPicker({
   const found = findNames(names, text)
 
   function choose(category: string | null) {
-    popover.onOpenChange(false)
-    onChoose(category)
+    if (!isLocked && onChoose(category)) popover.onOpenChange(false)
   }
 
   return (
@@ -44,6 +46,11 @@ export function CategoryPicker({
         text={text}
         onTextChange={setText}
         selected={current === null ? undefined : `=${current}`}
+        notice={
+          <div aria-live="polite" className="px-3 text-sm">
+            {isLocked && <p className="py-2 text-muted-foreground">{lockText(isLocked, isSaving)}</p>}
+          </div>
+        }
       >
         {found.length === 0 && (
           <p className="px-3 py-4 text-muted-foreground">
@@ -73,7 +80,8 @@ export function CategoryPicker({
             </CommandItem>
           ))}
         </CommandGroup>
-        {canRemove && text.trim() === '' && (
+        {/* Never the first item, which Enter would choose: not before the names come. */}
+        {canRemove && names.length > 0 && text.trim() === '' && (
           <CommandGroup className="border-t">
             <CommandItem
               value="remove"

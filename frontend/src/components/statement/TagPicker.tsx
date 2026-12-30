@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { PickerContent, usePicker } from '@/components/statement/Picker'
+import { lockText, PickerContent, usePicker } from '@/components/statement/Picker'
 import { CommandGroup, CommandItem } from '@/components/ui/command'
 import { Popover } from '@/components/ui/popover'
 import { findNames } from '@/lib/fold'
@@ -56,6 +56,9 @@ export function TagPicker({
   const found = findNames(names, text)
   const typed = cleanTag(text)
   const canCreate = typed !== '' && !has(names, typed)
+  // Enter takes the first item: the typed name itself, never one that contains it.
+  const exact = found.filter((name) => sameTag(name, typed))
+  const similar = found.filter((name) => !sameTag(name, typed))
 
   function send(change: TagChange) {
     if (isLocked) return
@@ -65,6 +68,32 @@ export function TagPicker({
       return isOpenNow()
     })
     if (wasSent) setSent(text)
+  }
+
+  function item(name: string) {
+    const isOn = has(current, name)
+    const isFixed = isOn && !canRemove
+    return (
+      <CommandItem
+        key={name}
+        value={`=${name}`}
+        data-checked={isOn}
+        // The typed name keeps Enter to itself, even with nothing to do.
+        disabled={isFixed && !sameTag(name, typed)}
+        onSelect={() => {
+          if (!isFixed) send(isOn ? { add: [], remove: [name] } : { add: [name], remove: [] })
+        }}
+      >
+        <span className="wrap-anywhere">
+          {name}{' '}
+          {isOn && (
+            <span className={isFixed ? 'text-muted-foreground' : 'sr-only'}>
+              {canRemove ? '(escolhida, remover)' : '(já em todos)'}
+            </span>
+          )}
+        </span>
+      </CommandItem>
+    )
   }
 
   return (
@@ -79,8 +108,8 @@ export function TagPicker({
         }}
         notice={
           <div aria-live="polite" className="px-3 text-sm">
-            {isSaving ? (
-              <p className="py-2 text-muted-foreground">Salvando…</p>
+            {isLocked ? (
+              <p className="py-2 text-muted-foreground">{lockText(isLocked, isSaving)}</p>
             ) : (
               refusal && <p className="py-2 font-medium text-destructive">{refusal.message}</p>
             )}
@@ -93,30 +122,20 @@ export function TagPicker({
           </p>
         )}
         <CommandGroup>
-          {found.map((name) => {
-            const isOn = has(current, name)
-            return (
-              <CommandItem
-                key={name}
-                value={`=${name}`}
-                data-checked={isOn}
-                disabled={isOn && !canRemove}
-                onSelect={() => send(isOn ? { add: [], remove: [name] } : { add: [name], remove: [] })}
-              >
-                <span className="wrap-anywhere">
-                  {name}{' '}
-                  {isOn && (
-                    <span className="sr-only">{canRemove ? '(escolhida, remover)' : '(já em todos)'}</span>
-                  )}
-                </span>
-              </CommandItem>
-            )
-          })}
+          {typed === '' && (found.length > 0 || onlyInIof.length > 0) && (
+            // First, so that Enter with nothing typed, or right after a tag was
+            // saved, changes nothing.
+            <CommandItem value="hint" className="text-muted-foreground data-selected:bg-transparent data-selected:text-muted-foreground">
+              Digite, ou use as setas para escolher
+            </CommandItem>
+          )}
+          {exact.map(item)}
           {canCreate && (
             <CommandItem value="create" onSelect={() => send({ add: [typed], remove: [] })}>
               <span className="wrap-anywhere">{`Criar “${typed}”`}</span>
             </CommandItem>
           )}
+          {similar.map(item)}
         </CommandGroup>
         {onlyInIof.length > 0 && typed === '' && (
           <CommandGroup heading="Só no IOF" className="border-t">

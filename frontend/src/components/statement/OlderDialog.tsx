@@ -104,6 +104,7 @@ export function OlderDialog({
   const count = edit.groups.length
 
   return (
+    // No onOpenChange: a click outside was meant for the page, and answers nothing.
     <Dialog open>
       <DialogContent
         ref={contentRef}
@@ -120,8 +121,6 @@ export function OlderDialog({
           event.preventDefault()
           if (!event.repeat && performance.now() - openedAt.current >= settleMs) onAnswer([])
         }}
-        // A click outside was meant for the page.
-        onInteractOutside={(event) => event.preventDefault()}
         onCloseAutoFocus={(event) => {
           event.preventDefault()
           onCloseAutoFocus()

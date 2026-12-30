@@ -22,7 +22,7 @@ import {
   type StatementView,
 } from '@/lib/transactions-api'
 import { useRowFocus } from '@/lib/use-row-focus'
-import { useStatementFilters } from '@/lib/use-statement-filters'
+import { useDelayedSearch, useStatementFilters } from '@/lib/use-statement-filters'
 import { useTransactionEdits } from '@/lib/use-transaction-edits'
 
 /** The saved message is for the eyes; screen readers hear it once. */
@@ -61,19 +61,27 @@ export function StatementPage() {
 
   // Leaving with something unsaved or unanswered: the user is told before.
   const isBusy = edits.pending > 0 || edits.questions.length > 0
-  const blocker = useBlocker(
-    ({ currentLocation, nextLocation }) =>
+  const lastProblem = edits.problems.at(-1)?.id ?? 0
+  /** The last notice when the user tried to leave. */
+  const problemBefore = useRef<number | null>(null)
+  const blocker = useBlocker(({ currentLocation, nextLocation }) => {
+    const isBlocked =
       isBusy &&
       (currentLocation.pathname !== nextLocation.pathname ||
-        monthOf(currentLocation.search) !== monthOf(nextLocation.search)),
-  )
+        monthOf(currentLocation.search) !== monthOf(nextLocation.search))
+    // Pressing Back again does not make what came up meanwhile an old notice.
+    if (isBlocked) problemBefore.current ??= lastProblem
+    return isBlocked
+  })
   const isLeaving = blocker.state === 'blocked'
-  const hasProblem = edits.problems.length > 0
+  useDelayedSearch(control.search, blocker.state !== 'unblocked')
   useEffect(() => {
+    if (blocker.state === 'unblocked') problemBefore.current = null
     if (blocker.state !== 'blocked') return
-    if (edits.pending === 0 && hasProblem) blocker.reset()
+    // Only for what went wrong since: an older notice was there to be read.
+    if (edits.pending === 0 && lastProblem > (problemBefore.current ?? 0)) blocker.reset()
     else if (!isBusy) blocker.proceed()
-  }, [blocker, edits.pending, hasProblem, isBusy])
+  }, [blocker, edits.pending, lastProblem, isBusy])
 
   useEffect(() => {
     if (!isBusy) return

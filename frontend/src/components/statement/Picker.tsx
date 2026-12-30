@@ -31,6 +31,12 @@ export function usePicker(
   return { popover: { open: isOpen, onOpenChange }, isOpenNow: () => isOpenNow.current }
 }
 
+/** Why a choice cannot be made now. The menu can be open when its row is locked. */
+export function lockText(isLocked: boolean, isSaving: boolean): string {
+  if (isSaving) return 'Salvando…'
+  return isLocked ? 'Atualize a lista antes de escolher.' : ''
+}
+
 /** The key that chose an item, still held, must not open the menu again or choose. */
 function ignoreHeldKey(event: KeyboardEvent) {
   if (event.repeat && (event.key === 'Enter' || event.key === ' ')) event.preventDefault()

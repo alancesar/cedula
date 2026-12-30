@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { ApiError } from '@/lib/api'
 import { listText, merchantsOf, placesText, savedText, whoText } from '@/lib/edit-text'
@@ -30,8 +30,8 @@ type Job = {
 }
 
 type State = {
-  /** Rows waiting to be sent, answered or read again. */
-  saving: ReadonlySet<string>
+  /** Waiting to be sent, answered or read again: their rows are locked. */
+  jobs: Job[]
   /** Edits whose result is not known yet, sent or not. */
   pending: number
   saved: { id: number; text: string; isCategory: boolean } | null
@@ -39,7 +39,7 @@ type State = {
   questions: Question[]
 }
 
-const initial: State = { saving: new Set(), pending: 0, saved: null, problems: [], questions: [] }
+const initial: State = { jobs: [], pending: 0, saved: null, problems: [], questions: [] }
 
 let lastId = 0
 
@@ -73,11 +73,18 @@ export function useTransactionEdits(scope: string | null) {
   useEffect(() => reset, [scope])
 
   /** Returns false when one of the rows is still being saved: nothing is sent. */
-  function submit(edit: Edit, onRefusal?: Job['onRefusal'], answerTo: Edit | null = null): boolean {
-    const refs = new Set(edit.groups.map(({ ref }) => ref))
-    if (refs.size === 0 || [...refs].some((ref) => latest.current.saving.has(ref))) return false
+  function submit(edit: Edit, onRefusal?: Job['onRefusal']): boolean {
+    const locked = rowsOf(latest.current.jobs)
+    if (edit.groups.length === 0 || edit.groups.some(({ ref }) => locked.has(ref))) return false
+    enqueue({ edit, answerTo: null, onRefusal })
+    return true
+  }
+
+  function enqueue(job: Job) {
+    const { edit } = job
+    const refs = rowsOf([job])
     update((now) => ({
-      saving: new Set([...now.saving, ...refs]),
+      jobs: [...now.jobs, job],
       pending: now.pending + 1,
       saved: null,
       questions: edit.kind === 'tags' ? now.questions : withoutRows(now.questions, refs),
@@ -88,9 +95,8 @@ export function useTransactionEdits(scope: string | null) {
           : problem,
       ),
     }))
-    queue.current.push({ edit, answerTo, onRefusal })
+    queue.current.push(job)
     void work()
-    return true
   }
 
   async function work() {
@@ -119,7 +125,7 @@ export function useTransactionEdits(scope: string | null) {
     // Even when the user left: other pages show this data too.
     await queryClient.invalidateQueries()
     if (isHere()) {
-      update((now) => ({ saving: without(now.saving, job.edit), saved: savedNow ?? now.saved }))
+      update((now) => ({ jobs: without(now.jobs, [job]), saved: savedNow ?? now.saved }))
     }
   }
 
@@ -201,15 +207,12 @@ export function useTransactionEdits(scope: string | null) {
     dismiss(problem.id)
     const thisVisit = visit.current
     const isHere = () => visit.current === thisVisit
-    update((now) => ({
-      pending: now.pending + 1,
-      saving: new Set([...now.saving, ...job.edit.groups.map(({ ref }) => ref)]),
-    }))
+    update((now) => ({ pending: now.pending + 1, jobs: [...now.jobs, job] }))
     const saved = await verify(job, isHere)
     if (isHere()) update((now) => ({ pending: now.pending - 1 }))
     await queryClient.invalidateQueries()
     if (isHere()) {
-      update((now) => ({ saving: without(now.saving, job.edit), saved: saved ?? now.saved }))
+      update((now) => ({ jobs: without(now.jobs, [job]), saved: saved ?? now.saved }))
     }
   }
 
@@ -232,7 +235,7 @@ export function useTransactionEdits(scope: string | null) {
     queue.current = []
     update((now) => ({
       pending: now.pending - jobs.length,
-      saving: jobs.reduce((saving, { edit }) => without(saving, edit), now.saving),
+      jobs: without(now.jobs, jobs),
     }))
     const who = listText(jobs.map(({ edit }) => whoText(edit.groups)))
     return jobs.length === 1
@@ -240,16 +243,24 @@ export function useTransactionEdits(scope: string | null) {
       : ` Outras ${jobs.length} escolhas não foram enviadas: ${who}.`
   }
 
-  /** Changes the others that the user ticked, if any. A question has one answer. */
+  /**
+   * Changes the others that the user ticked, if any. A question has one answer,
+   * and it is always sent: a row still locked is only being read again, and the
+   * queue waits for that.
+   */
   function answer(question: Question, groups: Edit['groups']) {
     if (latest.current.questions[0]?.id !== question.id) return
     update((now) => ({ questions: now.questions.slice(1) }))
     if (groups.length > 0) {
-      submit({ kind: 'category', groups, category: question.edit.category }, undefined, question.edit)
+      enqueue({
+        edit: { kind: 'category', groups, category: question.edit.category },
+        answerTo: question.edit,
+      })
     }
   }
 
-  return { ...state, submit, answer, dismiss, dismissSaved, verifyAgain, reset }
+  const saving = useMemo(() => rowsOf(state.jobs), [state.jobs])
+  return { ...state, saving, submit, answer, dismiss, dismissSaved, verifyAgain, reset }
 }
 
 export type TransactionEdits = ReturnType<typeof useTransactionEdits>
@@ -265,9 +276,12 @@ function withoutRows(questions: Question[], refs: Set<string>): Question[] {
     .filter(({ edit, refs: others }) => edit.groups.length > 0 && others.length > 0)
 }
 
-function without(saving: ReadonlySet<string>, edit: Edit): ReadonlySet<string> {
-  const refs = new Set(edit.groups.map(({ ref }) => ref))
-  return new Set([...saving].filter((ref) => !refs.has(ref)))
+function rowsOf(jobs: Job[]): Set<string> {
+  return new Set(jobs.flatMap(({ edit }) => edit.groups.map(({ ref }) => ref)))
+}
+
+function without(jobs: Job[], done: Job[]): Job[] {
+  return jobs.filter((job) => !done.includes(job))
 }
 
 function othersText({ groups }: Edit): string {

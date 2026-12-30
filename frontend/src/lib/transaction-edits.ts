@@ -47,7 +47,8 @@ export async function readAll(signal?: AbortSignal): Promise<Group[]> {
 
 /**
  * The same others that the API lists after a category change, for when its answer
- * was lost. Mirrored from `change_category` in backend/app/editing.py.
+ * was lost. Mirrored from `change_category` in backend/app/editing.py; both are
+ * tested with backend/tests/older_cases.json.
  */
 export function findOthers(edit: Edit, all: Group[]): string[] {
   if (edit.kind === 'tags') return []

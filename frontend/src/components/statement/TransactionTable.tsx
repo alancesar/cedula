@@ -306,6 +306,7 @@ function GroupRows({
               hasDifferentIof={iofs.some((iof) => iof.category !== category)}
               canRemove={category !== null}
               isLocked={isLocked}
+              isSaving={isSaving}
               onMenuOpenChange={onMenuOpenChange}
               onChoose={(next) => edits.submit({ kind: 'category', groups: [group], category: next })}
             >

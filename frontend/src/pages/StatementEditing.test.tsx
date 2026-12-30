@@ -20,9 +20,12 @@ let writes: Edit[]
 /** One for each write to come; undefined works. */
 let failures: (Failure | undefined)[]
 let isDown: boolean
+let hasNoCategories: boolean
 /** While true, writes wait for `release`. */
 let isHeld: boolean
 let held: (() => Promise<void>)[]
+/** While set, the list is not read again; everything else still is. */
+let slowList: Promise<void> | null
 
 const all = () => Object.keys(store).sort().reverse().flatMap((month) => store[month])
 const find = (name: string, month = '2027-03') =>
@@ -68,6 +71,7 @@ function read(path: string, params: URLSearchParams): unknown {
     return Object.keys(store).sort().reverse().map((month) => summary(month, store[month]))
   }
   if (path === '/api/categories') {
+    if (hasNoCategories) return []
     return ['Educação', 'Mercado', 'Outros', 'Saúde e beleza'].map((name) => ({ name }))
   }
   if (path === '/api/tags') {
@@ -97,12 +101,15 @@ beforeEach(() => {
   writes = []
   failures = []
   isDown = false
+  hasNoCategories = false
   isHeld = false
   held = []
+  slowList = null
   vi.stubGlobal('fetch', async (url: string, init: RequestInit = {}) => {
     const { pathname: path, searchParams: params } = new URL(url, 'http://localhost')
     if ((init.method ?? 'GET') === 'GET') {
       if (isDown) throw new TypeError('Failed to fetch')
+      if (path === '/api/statements') await slowList
       return Response.json(read(path, params))
     }
     const edit = JSON.parse(init.body as string) as Edit
@@ -260,6 +267,34 @@ describe('categoria na linha', () => {
     await press(screen.getByRole('option', { name: 'Remover categoria' }))
     expect(writes).toEqual([{ refs: [find('Quitanda do Porto').ref], category: null }])
     expect(text()).toContain('O aplicativo não lembra mais uma categoria para Quitanda do Porto.')
+  })
+
+  test('sem a lista de categorias, Enter não remove a que existe', async () => {
+    hasNoCategories = true
+    await open()
+    await press(box('Quitanda do Porto'))
+    await press(box('Oficina Trilho'))
+    button('Definir categoria').focus()
+    await key('Enter')
+    await key('Enter')
+    expect(writes).toHaveLength(0)
+  })
+
+  test('se a lista fica desatualizada com o menu aberto, a escolha não some calada', async () => {
+    await open()
+    button('Escolher categoria de Oficina Trilho').focus()
+    await key('Enter')
+    isDown = true
+    await act(async () => {
+      focusManager.setFocused(false)
+      focusManager.setFocused(true)
+    })
+    await settle(3000)
+    await search('merc')
+    await key('Enter')
+    expect(writes).toHaveLength(0)
+    expect(screen.getByRole('listbox')).toBeTruthy()
+    expect(text()).toContain('Atualize a lista antes de escolher.')
   })
 
   test('o IOF de uma compra não tem controle; o que está sem compra tem', async () => {
@@ -448,6 +483,65 @@ describe('os outros do estabelecimento', () => {
     await key('Escape')
     expect(isQuestion()).toBe(false)
     expect(writes).toHaveLength(2)
+  })
+
+  test('a resposta é enviada mesmo com uma das linhas ainda à espera da leitura', async () => {
+    await open()
+    isHeld = true
+    const [one, two] = screen.getAllByRole('button', { name: 'Escolher categoria de Oficina Trilho' })
+    const tags = screen.getAllByRole('button', { name: 'Adicionar tag a Oficina Trilho' })[1]
+    await pick(one, 'merc')
+    await pick(tags, 'obra')
+    await key('Escape')
+    await held.shift()!()
+    let finish = () => {}
+    slowList = new Promise((resolve) => (finish = resolve))
+    await held.shift()!()
+    await readQuestion()
+    expect(two.getAttribute('aria-disabled')).toBe('true')
+    isHeld = false
+    await press(screen.getByRole('checkbox', { name: /^2 sem/ }))
+    await press(button('Mudar 2 lançamentos'))
+    slowList = null
+    finish()
+    await settle(100)
+
+    expect(writes).toHaveLength(3)
+    expect(writes[2].category).toBe('Mercado')
+    expect(others()).toEqual(['Mercado', 'Mercado', 'Outros', 'Mercado', 'Educação', 'Mercado'])
+    expect(text()).toContain('Os outros também: 2 lançamentos: Mercado.')
+    expect(text()).not.toContain('Salvando')
+  })
+
+  test('um clique que era para outra coisa não responde, nem um clique fora', async () => {
+    await open()
+    await pick(first(), 'merc')
+    await act(async () => void fireEvent.click(button('Deixar como estão')))
+    expect(isQuestion()).toBe(true)
+    await readQuestion()
+    await act(async () => {
+      const overlay = document.querySelector('[data-slot=dialog-overlay]')!
+      fireEvent.pointerDown(overlay)
+      fireEvent.click(overlay)
+    })
+    await settle()
+    expect(isQuestion()).toBe(true)
+    await press(button('Deixar como estão'))
+    expect(isQuestion()).toBe(false)
+  })
+
+  test('espera quem está digitando na busca', async () => {
+    await open()
+    isHeld = true
+    await pick(first(), 'merc')
+    const field = screen.getByRole('textbox', { name: 'Buscar estabelecimento' })
+    await act(async () => field.focus())
+    await held.shift()!()
+    expect(isQuestion()).toBe(false)
+    expect(document.activeElement).toBe(field)
+    await act(async () => field.blur())
+    await settle()
+    expect(isQuestion()).toBe(true)
   })
 
   test('em lote, detalha cada estabelecimento', async () => {
@@ -765,6 +859,52 @@ describe('tags', () => {
     expect(text()).toContain('Quitanda do Porto: tag “feira” removida.')
   })
 
+  test('Enter cria a tag digitada antes de escolher uma parecida', async () => {
+    find('Quitanda do Porto').tags = ['obra grande']
+    await open()
+    await pick(tagsOf('Quitanda do Porto'), 'obra')
+    await pick(tagsOf('Oficina Trilho'), 'obra g')
+    expect(writes.map(({ add, remove }) => [add, remove])).toEqual([[['obra'], []], [['obra g'], []]])
+    await press(box('Quitanda da Vila'))
+    await pick(button('Adicionar tag'), 'grande')
+    expect(writes[2].add).toEqual(['grande'])
+  })
+
+  test('em lote, uma tag que todos já têm não passa a vez para outra', async () => {
+    find('Quitanda do Porto').tags = ['obra', 'litoral']
+    find('Quitanda da Vila').tags = ['obra', 'obra grande']
+    await open()
+    await press(box('Quitanda do Porto'))
+    await press(box('Quitanda da Vila'))
+    await pick(button('Adicionar tag'), 'obra')
+    expect(writes).toHaveLength(0)
+  })
+
+  test('uma igual vem antes das que só contêm o texto', async () => {
+    find('Quitanda do Porto').tags = ['a obra', 'obra', 'obra grande']
+    await open()
+    await pick(tagsOf('Oficina Trilho'), 'OBRA')
+    expect(writes[0].add).toEqual(['obra'])
+    await pick(tagsOf('Quitanda do Porto'), 'OBRA')
+    expect(writes[1].remove).toEqual(['obra'])
+  })
+
+  test('Enter sem nada digitado não muda nada, nem logo depois de salvar', async () => {
+    await open()
+    tagsOf('Quitanda do Porto').focus()
+    await key('Enter')
+    await key('Enter')
+    expect(writes).toHaveLength(0)
+    await search('obra')
+    await key('Enter')
+    await key('Enter')
+    expect(writes).toHaveLength(1)
+    // The arrows still reach the list.
+    await key('ArrowDown')
+    await key('Enter')
+    expect(writes).toHaveLength(2)
+  })
+
   test('a tag só do IOF sai pela compra', async () => {
     find('Editora Lumen').iofs[0].tags = ['litoral']
     await open()
@@ -861,5 +1001,127 @@ describe('sair com algo pendente', () => {
     await held.shift()!()
     expect(router.state.location.pathname).toBe('/extrato')
     expect(alert()).toContain('Nada foi alterado')
+  })
+
+  test('um aviso antigo ainda aberto não impede de sair', async () => {
+    const { router } = await open()
+    failures = [{ code: 'unknown_category', detail: 'Recusada.', status: 404 }]
+    await categorize('Quitanda da Vila', 'merc')
+    expect(alert()).toContain('Recusada.')
+    isHeld = true
+    await categorize('Oficina Trilho', 'merc')
+    await act(async () => void router.navigate('/categorias'))
+    await settle()
+    await held.shift()!()
+    expect(router.state.location.pathname).toBe('/categorias')
+  })
+
+  test('depois de ficar por causa de um erro, a saída seguinte não para nele', async () => {
+    const { router } = await open()
+    isHeld = true
+    failures = [{ code: 'unknown_category', detail: 'Recusada.', status: 404 }]
+    await categorize('Quitanda da Vila', 'merc')
+    await act(async () => void router.navigate('/categorias'))
+    await settle()
+    await held.shift()!()
+    expect(router.state.location.pathname).toBe('/extrato')
+    expect(alert()).toContain('Recusada.')
+    await categorize('Oficina Trilho', 'merc')
+    await act(async () => void router.navigate('/categorias'))
+    await settle()
+    await held.shift()!()
+    expect(router.state.location.pathname).toBe('/categorias')
+  })
+
+  test('tentar sair de novo não esconde um erro que surgiu na espera', async () => {
+    const { router } = await open()
+    isHeld = true
+    failures = [{ code: 'unknown_category', detail: 'Recusada.', status: 404 }]
+    await categorize('Quitanda da Vila', 'merc')
+    await categorize('Oficina Trilho', 'merc')
+    await act(async () => void router.navigate('/categorias'))
+    await settle()
+    await held.shift()!()
+    await act(async () => void router.navigate('/categorias'))
+    await settle()
+    await held.shift()!()
+    expect(router.state.location.pathname).toBe('/extrato')
+    expect(alert()).toContain('Recusada.')
+  })
+
+  test('com um aviso antigo e a pergunta aberta, voltar também espera a resposta', async () => {
+    store['2027-02'].push(more('Oficina Trilho', null, '2027-02'))
+    const { router } = await open()
+    failures = [{ code: 'unknown_category', detail: 'Recusada.', status: 404 }]
+    await categorize('Quitanda da Vila', 'merc')
+    await categorize('Oficina Trilho', 'merc')
+    await readQuestion()
+    await act(async () => void router.navigate(-1))
+    await settle()
+    expect(question()!.textContent).toContain('Responda antes de sair desta fatura.')
+    await press(button('Deixar como estão'))
+    expect(router.state.location.pathname).toBe('/categorias')
+  })
+
+  test('o texto da busca ainda não aplicado não cancela a saída', async () => {
+    const { router, url } = await open()
+    isHeld = true
+    await categorize('Oficina Trilho', 'merc')
+    const field = screen.getByRole('textbox', { name: 'Buscar estabelecimento' })
+    await act(async () => {
+      field.focus()
+      fireEvent.change(field, { target: { value: 'quitanda' } })
+    })
+    await act(async () => void router.navigate(-1))
+    await settle(1000)
+    expect(url()).toBe('')
+    expect(screen.getByRole('dialog', { name: 'Salvando antes de sair…' })).toBeTruthy()
+    await held.shift()!()
+    expect(router.state.location.pathname).toBe('/categorias')
+  })
+
+  test('quem fica na fatura não perde o texto da busca', async () => {
+    const { router, url } = await open()
+    isHeld = true
+    await categorize('Oficina Trilho', 'merc')
+    const field = screen.getByRole('textbox', { name: 'Buscar estabelecimento' })
+    await act(async () => {
+      field.focus()
+      fireEvent.change(field, { target: { value: 'quitanda' } })
+    })
+    await act(async () => void router.navigate(-1))
+    await settle(1000)
+    await press(button('Ficar nesta fatura'))
+    await settle(400)
+    expect(url()).toBe('?busca=quitanda')
+    await held.shift()!()
+  })
+
+  test('fechar a aba só pede confirmação enquanto há algo pendente', async () => {
+    const close = () => {
+      const event = new Event('beforeunload', { cancelable: true })
+      window.dispatchEvent(event)
+      return event.defaultPrevented
+    }
+    await open()
+    expect(close()).toBe(false)
+    isHeld = true
+    await categorize('Oficina Trilho', 'merc')
+    expect(close()).toBe(true)
+    await held.shift()!()
+    expect(close()).toBe(false)
+  })
+
+  test('trocar de fatura limpa os avisos da anterior', async () => {
+    const { router } = await open()
+    failures = [{ code: 'unknown_category', detail: 'Recusada.', status: 404 }]
+    await categorize('Oficina Trilho', 'merc')
+    await categorize('Quitanda da Vila', 'merc')
+    expect(text()).toContain('Quitanda da Vila: Mercado.')
+    await act(async () => void router.navigate('/extrato?mes=2027-02'))
+    await settle()
+    expect(names()).toEqual(['Armazém Sul'])
+    expect(screen.queryByRole('alert')).toBeNull()
+    expect(text()).not.toContain('Quitanda da Vila: Mercado.')
   })
 })
