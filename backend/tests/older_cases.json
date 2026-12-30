@@ -1,0 +1,34 @@
+{
+  "about": "What a category change lists as the merchant's other transactions. Read by tests/test_transactions.py and by frontend/src/lib/transaction-edits.test.ts, so that the page's copy of the rule cannot drift from the API's. All invented.",
+  "statements": {
+    "2026-12": [
+      { "id": "installment", "memo": "Estofaria Girafa - Parcela 1/3", "amount": "-40.00", "fitid": "a", "type": "purchase", "merchant": "Estofaria Girafa", "category": null },
+      { "id": "purchase", "memo": "Estofaria Girafa", "amount": "-25.00", "fitid": "b", "type": "purchase", "merchant": "Estofaria Girafa", "category": "Outros" },
+      { "id": "purchase-iof", "memo": "IOF de \"Estofaria Girafa\"", "amount": "-0.60", "fitid": "b", "type": "iof", "merchant": null, "iof_of": "purchase", "category": "Pets" },
+      { "id": "purchase-iof-refund", "memo": "IOF de compra de Estofaria Girafa", "amount": "0.60", "fitid": "c", "type": "iof_refund", "merchant": null, "iof_of": "purchase", "category": null },
+      { "id": "store-refund", "memo": "Estofaria Girafa", "amount": "12.00", "fitid": "d", "type": "purchase", "merchant": "Estofaria Girafa", "category": "Presentes" },
+      { "id": "lone-iof", "memo": "IOF de \"Loja sem par\"", "amount": "-0.90", "fitid": "e", "type": "iof", "merchant": null, "category": null },
+      { "id": "other-lone-iof", "memo": "IOF de \"Outra sem par\"", "amount": "-0.80", "fitid": "f", "type": "iof", "merchant": null, "category": "Pets" },
+      { "id": "payment", "memo": "Pagamento recebido", "amount": "300.00", "fitid": "g", "type": "payment", "merchant": null, "category": null },
+      { "id": "adjustment", "memo": "Ajuste a crédito", "amount": "3.00", "fitid": "h", "type": "credit_adjustment", "merchant": null, "category": "Ajustes" },
+      { "id": "grocery", "memo": "Mercearia Cometa", "amount": "-18.00", "fitid": "i", "type": "purchase", "merchant": "Mercearia Cometa", "category": "Mercado" }
+    ],
+    "2027-01": [
+      { "id": "next-installment", "memo": "Estofaria Girafa - Parcela 2/3", "amount": "-40.00", "fitid": "j", "type": "purchase", "merchant": "Estofaria Girafa", "category": "Outros" },
+      { "id": "other-spelling", "memo": "ESTOFARIA GIRAFA", "amount": "-7.00", "fitid": "k", "type": "purchase", "merchant": "ESTOFARIA GIRAFA", "category": null },
+      { "id": "next-grocery", "memo": "Mercearia Cometa", "amount": "-9.00", "fitid": "l", "type": "purchase", "merchant": "Mercearia Cometa", "category": null }
+    ]
+  },
+  "cases": [
+    { "name": "a purchase", "edit": ["purchase"], "category": "Educação", "uncategorized": ["installment"], "other_category": ["next-installment", "store-refund"] },
+    { "name": "an installment, with others already in the category", "edit": ["installment"], "category": "Outros", "uncategorized": [], "other_category": ["store-refund"] },
+    { "name": "a store's refund", "edit": ["store-refund"], "category": "Presentes", "uncategorized": ["installment"], "other_category": ["next-installment", "purchase"] },
+    { "name": "a purchase whose IOF alone differs is not listed", "edit": ["next-installment"], "category": "Outros", "uncategorized": ["installment"], "other_category": ["store-refund"] },
+    { "name": "a removed category", "edit": ["purchase"], "category": null, "uncategorized": [], "other_category": ["next-installment", "store-refund"] },
+    { "name": "an IOF without a purchase", "edit": ["lone-iof"], "category": "Mercado", "uncategorized": [], "other_category": [] },
+    { "name": "a credit adjustment", "edit": ["adjustment"], "category": "Outros", "uncategorized": [], "other_category": [] },
+    { "name": "several merchants, without the edited ones", "edit": ["installment", "purchase", "grocery"], "category": "Lazer e viagem", "uncategorized": ["next-grocery"], "other_category": ["next-installment", "store-refund"] },
+    { "name": "every transaction of the merchant", "edit": ["grocery", "next-grocery"], "category": "Outros", "uncategorized": [], "other_category": [] },
+    { "name": "a merchant and an IOF without a purchase", "edit": ["other-spelling", "other-lone-iof"], "category": "Outros", "uncategorized": [], "other_category": [] }
+  ]
+}

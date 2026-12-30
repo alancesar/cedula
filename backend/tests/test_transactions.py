@@ -2,6 +2,7 @@ import json
 import re
 from collections.abc import Iterator
 from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
 from threading import Barrier
 
 import pytest
@@ -619,6 +620,57 @@ def test_older_ignores_a_purchase_whose_iof_alone_differs(older, engine):
     result = set_category(older, [later], "Pets")
 
     assert result["older"] == {"uncategorized": [installment], "other_category": []}
+
+
+OLDER = json.loads((Path(__file__).parent / "older_cases.json").read_text("utf-8"))
+
+
+@pytest.mark.parametrize("case", OLDER["cases"], ids=lambda case: case["name"])
+def test_older_follows_the_table_shared_with_the_page(client, engine, case):
+    """The page repeats this rule when the answer was lost: change both together."""
+    ref_of: dict[str, str] = {}
+    for month, rows in OLDER["statements"].items():
+        files = {DECEMBER: make_ofx, JANUARY: january}
+        content = files[month](
+            *(buy(row["memo"], row["amount"], row["fitid"]) for row in rows)
+        )
+        import_file(client, content, month)
+        listed = sorted(
+            lines(client, month=month),
+            key=lambda line: int(line["ref"].rsplit(".")[-1]),
+        )
+        ref_of |= {
+            row["id"]: line["ref"] for row, line in zip(rows, listed, strict=True)
+        }
+        # What the page's test takes as given is what the API really makes of it.
+        assert [(line["type"], line["merchant"]) for line in listed] == [
+            (row["type"], row["merchant"]) for row in rows
+        ]
+        for group in listing(client, month=month)["transactions"]:
+            assert [iof["ref"] for iof in group["iofs"]] == [
+                ref_of[row["id"]]
+                for row in rows
+                if ref_of.get(row.get("iof_of")) == group["ref"]
+            ]
+    everything = [row for rows in OLDER["statements"].values() for row in rows]
+    for id_, row in enumerate(everything, start=1):
+        run(
+            engine,
+            "UPDATE transactions SET category_id = "
+            "(SELECT id FROM categories WHERE name = :name) WHERE id = :id",
+            name=row["category"],
+            id=id_,
+        )
+
+    older = set_category(
+        client, [ref_of[id_] for id_ in case["edit"]], case["category"]
+    )
+
+    names = {ref: id_ for id_, ref in ref_of.items()}
+    assert {
+        key: sorted(names[ref] for ref in found)
+        for key, found in older["older"].items()
+    } == {key: sorted(case[key]) for key in ("uncategorized", "other_category")}
 
 
 # Tags

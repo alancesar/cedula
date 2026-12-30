@@ -1,6 +1,6 @@
 # Roadmap da V1
 
-Atualizado em 30/12/2026. Estado: desenho das telas pronto, esqueleto do projeto, modelo do banco, leitura do OFX, interpretação dos lançamentos, importação pela API, estrutura visual das páginas, componentes da Cédula, tela de Upload, API de lançamentos e tela do Extrato, ainda só para consulta, prontos (itens 1 a 10).
+Atualizado em 30/12/2026. Estado: desenho das telas pronto, esqueleto do projeto, modelo do banco, leitura do OFX, interpretação dos lançamentos, importação pela API, estrutura visual das páginas, componentes da Cédula, tela de Upload, API de lançamentos e tela do Extrato, com consulta e categorização, prontos (itens 1 a 11).
 
 ## Como usar este arquivo
 
@@ -18,7 +18,7 @@ Todas decididas em 29/12/2026.
 | D1 | Ao remover uma categoria, o que acontece com os lançamentos dela? | 12 | Ficam sem categoria (é o que está desenhado) |
 | D2 | A categoria Ajustes pode ser renomeada ou removida? O sistema a usa em "Ajuste a crédito". | 12 | Pode ser renomeada, não removida (o desenho hoje mostra "Remover", que não deve aparecer para ela) |
 | D3 | O projeto terá repositório no GitHub? | 1 | Sim, privado, com um PR por item |
-| D4 | Dependências fora do resumo: React Router e TanStack Query no front; pytest, httpx e Ruff no back; Vitest e Testing Library nos testes do front. | 1 | Aprovadas, junto com o que o shadcn/ui instala (Radix, lucide-react, class-variance-authority, clsx, tailwind-merge) e as fontes pelo @fontsource. No item 1, o httpx2 substituiu o httpx e o cn substituiu clsx + tailwind-merge; também aprovados: uvicorn, oxlint, jsdom, @testing-library/dom, @vitejs/plugin-react, @tailwindcss/vite, @types/react, @types/react-dom, @types/node, shadcn e tw-animate-css. Qualquer outra pede aprovação |
+| D4 | Dependências fora do resumo: React Router e TanStack Query no front; pytest, httpx e Ruff no back; Vitest e Testing Library nos testes do front. | 1 | Aprovadas, junto com o que o shadcn/ui instala (Radix, lucide-react, class-variance-authority, clsx, tailwind-merge) e as fontes pelo @fontsource. No item 1, o httpx2 substituiu o httpx e o cn substituiu clsx + tailwind-merge; também aprovados: uvicorn, oxlint, jsdom, @testing-library/dom, @vitejs/plugin-react, @tailwindcss/vite, @types/react, @types/react-dom, @types/node, shadcn e tw-animate-css. No item 11, o cmdk, que o shadcn/ui usa no menu com busca. Qualquer outra pede aprovação |
 
 ## Design
 
@@ -143,7 +143,7 @@ São decorativos: `aria-hidden` no SVG, e o total continua como texto de verdade
   - Tira da nota, busca, filtros, parcelas e IOF agrupado sob a compra. Filtros ficam na URL.
   - Pronto quando: a tela confere com `3 Extrato` e os filtros funcionam combinados.
 
-- [ ] **11. Categorizar pelo Extrato** (Blocked by: 10)
+- [x] **11. Categorizar pelo Extrato** (Blocked by: 10)
   - Escolha de categoria na linha, tags com criação na hora e barra de ações em lote.
   - Depois da mudança, perguntar se ela vale também para os lançamentos antigos do estabelecimento, quando houver.
   - Pronto quando: dá para zerar os lançamentos sem categoria de uma fatura sem sair da tela.
