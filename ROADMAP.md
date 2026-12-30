@@ -1,6 +1,6 @@
 # Roadmap da V1
 
-Atualizado em 30/12/2026. Estado: desenho das telas pronto, esqueleto do projeto, modelo do banco, leitura do OFX, interpretação dos lançamentos, importação pela API, estrutura visual das páginas, componentes da Cédula, tela de Upload, API de lançamentos e tela do Extrato, com consulta e categorização, prontos (itens 1 a 11).
+Atualizado em 30/12/2026. Estado: desenho das telas pronto, esqueleto do projeto, modelo do banco, leitura do OFX, interpretação dos lançamentos, importação pela API, estrutura visual das páginas, componentes da Cédula, tela de Upload, API de lançamentos, tela do Extrato, com consulta e categorização, e tela de Categorias prontos (itens 1 a 12).
 
 ## Como usar este arquivo
 
@@ -150,7 +150,7 @@ São decorativos: `aria-hidden` no SVG, e o total continua como texto de verdade
 
 ## Fase 4: Categorias
 
-- [ ] **12. Gerenciar categorias** (Blocked by: 6, 9; decisões D1 e D2)
+- [x] **12. Gerenciar categorias** (Blocked by: 6, 9; decisões D1 e D2)
   - API e tela para criar, renomear e remover. Nomes repetidos são recusados.
   - Pronto quando: a tela confere com `4 Categorias` e a remoção segue D1 e D2, com testes.
 

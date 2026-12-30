@@ -11,12 +11,12 @@ from pydantic import (
     model_validator,
 )
 
+from app.categories import Named
 from app.database import SessionDep
 from app.editing import change_category, change_tags
 from app.listing import (
     Filters,
     Line,
-    category_names,
     list_transactions,
     matched_counts,
 )
@@ -30,10 +30,6 @@ MAX_REFS = 10_000
 MAX_TAGS = 100
 
 router = APIRouter(prefix="/api")
-
-
-class Named(BaseModel):
-    name: str
 
 
 class InstallmentView(BaseModel):
@@ -110,12 +106,6 @@ class CategoryResult(BaseModel):
 
 class TagsResult(BaseModel):
     changed_count: int
-
-
-@router.get("/categories")
-def read_categories(session: SessionDep) -> list[Named]:
-    with session.begin():
-        return [Named(name=name) for name in category_names(session)]
 
 
 @router.get("/tags")

@@ -10,7 +10,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
-import { ActionButton } from '@/components/upload/ActionButton'
+import { ActionButton } from '@/components/ActionButton'
 import { Notice } from '@/components/Notice'
 import { StatementNote } from '@/components/upload/StatementNote'
 import { formatAmount } from '@/lib/money'
