@@ -8,6 +8,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
+import { sameTag } from '@/lib/tag-name'
 import { categoriesQuery, tagsQuery } from '@/lib/transactions-api'
 import type { StatementFiltersControl } from '@/lib/use-statement-filters'
 import { cn } from '@/lib/utils'
@@ -22,11 +23,13 @@ export function FilterBar({
   control: { filters, change, search },
   pendingCount,
   refs,
+  onMenuOpenChange,
 }: {
   control: StatementFiltersControl
   /** Undefined while the statement is unknown. */
   pendingCount: number | undefined
   refs: FilterBarRefs
+  onMenuOpenChange: (isOpen: boolean) => void
 }) {
   const categories = useQuery(categoriesQuery)
   const tags = useQuery(tagsQuery)
@@ -60,6 +63,7 @@ export function FilterBar({
           all="Todas as categorias"
           value={category}
           options={categories}
+          onOpenChange={onMenuOpenChange}
           // Nothing has a category and lacks one: together they would hide it all.
           onChange={(name) =>
             change({ category: name, uncategorized: name === null && uncategorized })
@@ -71,6 +75,7 @@ export function FilterBar({
           all="Todas as tags"
           value={tag}
           options={tags}
+          onOpenChange={onMenuOpenChange}
           isSame={sameTag}
           onChange={(name) => change({ tag: name })}
         />
@@ -107,10 +112,6 @@ function pendingText(count = 0): string {
   return count === 1 ? 'Só 1 sem categoria' : `Só os ${count} sem categoria`
 }
 
-/** The API's rule for tags: only case differs. Categories must be exact. */
-const sameTag = (one: string, other: string) =>
-  one.normalize('NFC').toLowerCase() === other.normalize('NFC').toLowerCase()
-
 /** A menu of names, which can be any text: "=" tells them from the first option. */
 function NameSelect({
   ref,
@@ -119,6 +120,7 @@ function NameSelect({
   value,
   options,
   isSame = Object.is,
+  onOpenChange,
   onChange,
 }: {
   ref: Ref<HTMLButtonElement>
@@ -126,7 +128,9 @@ function NameSelect({
   all: string
   value: string | null
   options: UseQueryResult<string[]>
+  /** Categories must be exact; tags have their own rule. */
   isSame?: (one: string, other: string) => boolean
+  onOpenChange: (isOpen: boolean) => void
   onChange: (value: string | null) => void
 }) {
   const names = options.data ?? []
@@ -136,6 +140,7 @@ function NameSelect({
   return (
     <Select
       value={chosen === null ? 'all' : `=${chosen}`}
+      onOpenChange={onOpenChange}
       onValueChange={(next) => onChange(next === 'all' ? null : next.slice(1))}
     >
       <SelectTrigger

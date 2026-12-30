@@ -1,16 +1,19 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ComponentProps, type ReactNode } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { Link } from 'react-router'
+import { Link, useBlocker } from 'react-router'
 import { InklessNote } from '@/components/cedula/Cedula'
 import { Notice } from '@/components/Notice'
 import { PageTitle } from '@/components/PageTitle'
 import { FilterBar } from '@/components/statement/FilterBar'
+import { LeaveDialog } from '@/components/statement/LeaveDialog'
+import { OlderDialog } from '@/components/statement/OlderDialog'
 import { StatementStrip } from '@/components/statement/StatementStrip'
 import { TransactionTable } from '@/components/statement/TransactionTable'
 import { Button } from '@/components/ui/button'
 import { ApiError } from '@/lib/api'
+import { remainingText } from '@/lib/edit-text'
 import { resultText } from '@/lib/result-text'
-import { isFiltered, writeFilters } from '@/lib/statement-link'
+import { isFiltered, readFilters, writeFilters } from '@/lib/statement-link'
 import { transactionsText } from '@/lib/statement-text'
 import {
   findStatement,
@@ -18,7 +21,12 @@ import {
   type ListedStatement,
   type StatementView,
 } from '@/lib/transactions-api'
+import { useRowFocus } from '@/lib/use-row-focus'
 import { useStatementFilters } from '@/lib/use-statement-filters'
+import { useTransactionEdits } from '@/lib/use-transaction-edits'
+
+/** The saved message is for the eyes; screen readers hear it once. */
+const savedMs = 8000
 
 export function StatementPage() {
   const control = useStatementFilters()
@@ -41,15 +49,44 @@ export function StatementPage() {
   const searchRef = useRef<HTMLInputElement>(null)
   const categoryRef = useRef<HTMLButtonElement>(null)
   const tagRef = useRef<HTMLButtonElement>(null)
-  const resultRef = useRef<HTMLDivElement>(null)
-  const lastFocused = useRef<Element>(null)
+  const { pageRef, resultRef, onFocus, restore, restoreIfLost } = useRowFocus()
 
-  // Focus only moves when the control that had it is gone.
+  const edits = useTransactionEdits(filters.month)
+  const { saved, dismissSaved } = edits
+  const [isMenuOpen, setIsMenuOpen] = useState(false)
+  const [isTyping, setIsTyping] = useState(false)
+  // It waits while the user is doing something else, or another edit is on its way.
+  const question =
+    edits.pending === 0 && !isMenuOpen && !isTyping ? edits.questions[0] : undefined
+
+  // Leaving with something unsaved or unanswered: the user is told before.
+  const isBusy = edits.pending > 0 || edits.questions.length > 0
+  const blocker = useBlocker(
+    ({ currentLocation, nextLocation }) =>
+      isBusy &&
+      (currentLocation.pathname !== nextLocation.pathname ||
+        monthOf(currentLocation.search) !== monthOf(nextLocation.search)),
+  )
+  const isLeaving = blocker.state === 'blocked'
+  const hasProblem = edits.problems.length > 0
   useEffect(() => {
-    if (lastFocused.current?.isConnected === false && document.activeElement === document.body) {
-      resultRef.current?.focus({ preventScroll: true })
-    }
-  })
+    if (blocker.state !== 'blocked') return
+    if (edits.pending === 0 && hasProblem) blocker.reset()
+    else if (!isBusy) blocker.proceed()
+  }, [blocker, edits.pending, hasProblem, isBusy])
+
+  useEffect(() => {
+    if (!isBusy) return
+    const warn = (event: BeforeUnloadEvent) => event.preventDefault()
+    window.addEventListener('beforeunload', warn)
+    return () => window.removeEventListener('beforeunload', warn)
+  }, [isBusy])
+
+  useEffect(() => {
+    if (!saved) return
+    const timer = setTimeout(() => dismissSaved(saved.id), savedMs)
+    return () => clearTimeout(timer)
+  }, [saved, dismissSaved])
 
   const retry = (
     <Button aria-disabled={isFetching} onClick={() => void refetch()} className="mt-3">
@@ -67,6 +104,7 @@ export function StatementPage() {
         : data?.unknownFilter === 'tag'
           ? 'Esta tag não existe mais'
           : ''
+  const isDone = filters.uncategorized && statement?.pending_count === 0
   const status = isPlaceholderData
     ? 'Filtrando…'
     : !list || !statement
@@ -81,9 +119,13 @@ export function StatementPage() {
     <div
       // Paper has the strip right under the header, without the layout's space.
       className="-mt-10 flex flex-col"
+      ref={pageRef}
       onFocus={(event) => {
-        // A select's menu is a child in React only, and gives the focus back.
-        if (event.currentTarget.contains(event.target)) lastFocused.current = event.target
+        onFocus(event)
+        if (event.target === searchRef.current) setIsTyping(true)
+      }}
+      onBlur={(event) => {
+        if (event.target === searchRef.current) setIsTyping(false)
       }}
     >
       <PageTitle isHidden>Extrato</PageTitle>
@@ -93,6 +135,7 @@ export function StatementPage() {
           statement={statement}
           statements={statements}
           onMonthChange={(month) => change({ month })}
+          onMenuOpenChange={setIsMenuOpen}
         />
       ) : (
         !data &&
@@ -108,6 +151,7 @@ export function StatementPage() {
           control={control}
           pendingCount={statement?.pending_count}
           refs={{ search: searchRef, category: categoryRef, tag: tagRef }}
+          onMenuOpenChange={setIsMenuOpen}
         />
       )}
 
@@ -120,6 +164,26 @@ export function StatementPage() {
             </Notice>
           </div>
         )}
+
+        {edits.problems.map((problem) => (
+          <div key={problem.id} className="pb-5">
+            <Notice role="alert" title={problem.title}>
+              <p>{problem.text}</p>
+              <div className="mt-3 flex gap-2.5">
+                {problem.unverified && (
+                  <Button onClick={() => void edits.verifyAgain(problem)}>Verificar</Button>
+                )}
+                <Button
+                  variant="outline"
+                  className="border-foreground bg-card"
+                  onClick={() => edits.dismiss(problem.id)}
+                >
+                  Fechar aviso
+                </Button>
+              </div>
+            </Notice>
+          </div>
+        ))}
 
         <div
           className={
@@ -180,8 +244,16 @@ export function StatementPage() {
               list={list}
               // Of the rows on screen, which can still be the previous ones.
               isFiltered={data?.isFiltered ?? false}
+              edits={edits}
+              isBlocked={isPlaceholderData || error !== null}
+              onMenuOpenChange={setIsMenuOpen}
+              onRendered={restoreIfLost}
             />
           </div>
+        ) : isDone ? (
+          <Message title="Tudo categorizado nesta fatura">
+            <ClearButton onClick={clearAll}>Ver a fatura inteira</ClearButton>
+          </Message>
         ) : data?.isFiltered ? (
           <Message title="Nenhum lançamento com estes filtros">
             <ClearButton onClick={clearAll} />
@@ -190,6 +262,37 @@ export function StatementPage() {
           <Message title="Esta fatura não tem lançamentos" />
         )}
       </div>
+
+      {/* Over the page, so that the rows do not move under the pointer. */}
+      <div
+        aria-live="polite"
+        className="pointer-events-none fixed inset-x-0 bottom-6 z-20 flex justify-center px-6"
+      >
+        {saved && (
+          <p className="max-w-200 rounded-sm border border-foreground bg-card px-4.5 py-3 text-sm font-medium shadow-md">
+            {saved.text}
+            {saved.isCategory && statement && !error && ` ${remainingText(statement.pending_count)}`}
+          </p>
+        )}
+      </div>
+
+      {question && statement && (
+        <OlderDialog
+          key={question.id}
+          question={question}
+          month={statement.month}
+          isAskedToLeave={isLeaving}
+          onAnswer={(groups) => edits.answer(question, groups)}
+          onCloseAutoFocus={restore}
+        />
+      )}
+      {isLeaving && !question && isBusy && (
+        <LeaveDialog
+          onStay={() => blocker.reset()}
+          // With nothing left to wait for, the effect above goes on.
+          onLeave={edits.reset}
+        />
+      )}
     </div>
   )
 
@@ -199,10 +302,18 @@ export function StatementPage() {
   }
 }
 
-function ClearButton({ onClick }: { onClick: () => void }) {
+const monthOf = (search: string) => readFilters(new URLSearchParams(search)).month
+
+function ClearButton({ children = 'Limpar filtros', ...props }: ComponentProps<typeof Button>) {
   return (
-    <Button variant="outline" size="sm" onClick={onClick} className="border-foreground bg-card">
-      Limpar filtros
+    <Button
+      variant="outline"
+      size="sm"
+      data-empty-action
+      className="border-foreground bg-card"
+      {...props}
+    >
+      {children}
     </Button>
   )
 }

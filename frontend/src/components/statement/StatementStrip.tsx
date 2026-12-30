@@ -14,10 +14,12 @@ export function StatementStrip({
   statement,
   statements,
   onMonthChange,
+  onMenuOpenChange,
 }: {
   statement: ListedStatement
   statements: ListedStatement[]
   onMonthChange: (month: string) => void
+  onMenuOpenChange: (isOpen: boolean) => void
 }) {
   const payments = statement.payment_count
 
@@ -26,7 +28,7 @@ export function StatementStrip({
       month={monthNumber(statement.month)}
       totalCents={statement.total_cents}
       before={
-        <Select value={statement.month} onValueChange={onMonthChange}>
+        <Select value={statement.month} onValueChange={onMonthChange} onOpenChange={onMenuOpenChange}>
           <SelectTrigger
             aria-label="Fatura"
             className="gap-2.5 border-foreground font-semibold data-[size=default]:h-10"

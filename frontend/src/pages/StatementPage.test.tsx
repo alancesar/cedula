@@ -5,30 +5,12 @@ import { createBrowserRouter, createMemoryRouter, RouterProvider } from 'react-r
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { AppLayout } from '@/components/AppLayout'
 import { createQueryClient } from '@/lib/query-client'
-import type { Group, Line, ListedStatement, TransactionList } from '@/lib/transactions-api'
+import type { Group } from '@/lib/transactions-api'
+import { filtered, group, line, summary } from './statement-fakes'
 import { StatementPage } from './StatementPage'
 
 // An invented API that filters like the real one, as far as these tests need. The
 // real one is checked against the page in a browser.
-
-let count = 0
-function line(description: string, amount_cents: number, values: Partial<Line> = {}): Line {
-  return {
-    ref: `ref-${count++}`,
-    month: '2027-03',
-    posted_on: '2027-03-09',
-    type: 'purchase',
-    description,
-    merchant: description,
-    installment: null,
-    category: 'Outros',
-    tags: [],
-    amount_cents,
-    matched: true,
-    ...values,
-  }
-}
-const group = (main: Line, ...iofs: Line[]): Group => ({ ...main, iofs })
 
 function marchGroups(): Group[] {
   return [
@@ -42,46 +24,6 @@ function marchGroups(): Group[] {
     group(line('Quitanda da Vila', 1999, { category: null, tags: ['feira'] })),
     group(line('Pagamento recebido', -90000, { type: 'payment', merchant: null, category: null })),
   ]
-}
-
-function summary(month: string, groups: Group[]): ListedStatement {
-  const lines = groups.flatMap((each) => [each, ...each.iofs])
-  const spending = lines.filter(({ type }) => type !== 'payment')
-  const isPending = (each: Line) => each.type !== 'payment' && each.category === null
-  return {
-    month,
-    period_start: `${month}-01`,
-    period_end: `${month}-28`,
-    total_cents: spending.reduce((sum, each) => sum + each.amount_cents, 0),
-    transaction_count: lines.length,
-    payment_count: lines.length - spending.length,
-    categorized_count: spending.filter(({ category }) => category !== null).length,
-    uncategorized_count: spending.filter(isPending).length,
-    pending_count: groups.filter((each) => [each, ...each.iofs].some(isPending)).length,
-  }
-}
-
-function filtered(groups: Group[], params: URLSearchParams): TransactionList {
-  const [search, category, tag] = ['search', 'category', 'tag'].map((name) => params.get(name))
-  const found = groups
-    .map((each) => {
-      const match = <T extends Line>(one: T): T => ({
-        ...one,
-        matched:
-          (!search || each.description.toLowerCase().includes(search.toLowerCase())) &&
-          (!category || one.category === category) &&
-          (!tag || each.tags.includes(tag)) &&
-          (!params.has('uncategorized') || (one.category === null && one.type !== 'payment')),
-      })
-      return { ...match(each), iofs: each.iofs.map(match) }
-    })
-    .filter((each) => [each, ...each.iofs].some(({ matched }) => matched))
-  const matched = found.flatMap((each) => [each, ...each.iofs]).filter((one) => one.matched)
-  return {
-    total_cents: matched.reduce((sum, one) => sum + (one.type === 'payment' ? 0 : one.amount_cents), 0),
-    matched_count: matched.length,
-    transactions: found,
-  }
 }
 
 type Reply = { body: unknown; status?: number } | 'down'
@@ -244,15 +186,17 @@ describe('fatura', () => {
       [...each.children].map((cell) => cell.textContent).join('|'),
     )
     expect(text).toEqual([
-      '09/03|Quitanda do Porto|Mercado|feira|52,30',
-      '09/03|Editora Lumen|Educação|curso|80,00',
+      '|09/03|Quitanda do Porto|Mercado|feira|52,30',
+      '|09/03|Editora Lumen|Educação|curso|80,00',
       '|IOF da compra de Editora Lumen|Mesma categoria da compra||2,80',
       '|Devolução do IOF da compra de Editora Lumen|Mesma categoria da compra||−2,80',
-      '09/03|Oficina TrilhoParcela 2 de 5|Sem categoria||150,00',
-      '09/03|Quitanda da Vila|Sem categoria|feira|19,99',
-      '09/03|Pagamento recebido|Fora do total||−900,00',
+      '|09/03|Oficina TrilhoParcela 2 de 5|Escolher categoria|Adicionar|150,00',
+      '|09/03|Quitanda da Vila|Escolher categoria|feira|19,99',
+      '|09/03|Pagamento recebido|Fora do total||−900,00',
     ])
-    expect(screen.queryByRole('checkbox')).toBeNull()
+    // All of them, and one for each row but the IOF and the payment.
+    expect(screen.getAllByRole('checkbox')).toHaveLength(5)
+    expect(within(row('Pagamento recebido')).queryByRole('checkbox')).toBeNull()
   })
 
   test('trocar o mês muda o endereço, mantém os filtros e o foco', async () => {
