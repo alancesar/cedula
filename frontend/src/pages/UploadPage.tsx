@@ -11,9 +11,10 @@ import {
   SelectValue,
 } from '@/components/ui/select'
 import { ActionButton } from '@/components/upload/ActionButton'
-import { Notice } from '@/components/upload/Notice'
+import { Notice } from '@/components/Notice'
 import { StatementNote } from '@/components/upload/StatementNote'
 import { formatAmount } from '@/lib/money'
+import { statementPath } from '@/lib/statement-link'
 import {
   dayText,
   monthName,
@@ -46,6 +47,8 @@ export function UploadPage() {
   const isImporting = phase === 'importing'
   const isBusy = isImporting || phase === 'checking'
   const isRepeated = phase === 'ready' && preview?.situation === 'repeated_file'
+  // A repeated file may be stored in another month than the one asked about.
+  const storedMonth = (isRepeated && preview?.current_statement?.month) || preview?.month
   const month = 'month' in upload ? (upload.month ?? preview?.month) : undefined
 
   // The result takes the focus. Otherwise it only moves when its control is gone.
@@ -230,7 +233,7 @@ export function UploadPage() {
             )}
             {phase === 'done' || isRepeated ? (
               <Button asChild variant="ghost" size="lg" className="px-5">
-                <Link to="/extrato">Ver fatura</Link>
+                <Link to={statementPath({ month: storedMonth })}>Ver fatura</Link>
               </Button>
             ) : (
               <ActionButton

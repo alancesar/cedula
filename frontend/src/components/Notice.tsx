@@ -13,7 +13,7 @@ export function Notice({
   children: ReactNode
   tone?: 'destructive' | 'default'
   role?: 'alert'
-  ref: Ref<HTMLDivElement>
+  ref?: Ref<HTMLDivElement>
 }) {
   return (
     <div

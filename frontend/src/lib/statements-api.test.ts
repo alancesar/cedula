@@ -1,5 +1,6 @@
 import { afterEach, expect, test, vi } from 'vitest'
-import { importStatement, NoAnswerError, previewStatement } from './statements-api'
+import { NoAnswerError } from './api'
+import { importStatement, previewStatement } from './statements-api'
 
 afterEach(() => {
   vi.restoreAllMocks()

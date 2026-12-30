@@ -1,6 +1,6 @@
 # Roadmap da V1
 
-Atualizado em 30/12/2026. Estado: desenho das telas pronto, esqueleto do projeto, modelo do banco, leitura do OFX, interpretação dos lançamentos, importação pela API, estrutura visual das páginas, componentes da Cédula, tela de Upload e API de lançamentos prontos (itens 1 a 9).
+Atualizado em 30/12/2026. Estado: desenho das telas pronto, esqueleto do projeto, modelo do banco, leitura do OFX, interpretação dos lançamentos, importação pela API, estrutura visual das páginas, componentes da Cédula, tela de Upload, API de lançamentos e tela do Extrato, ainda só para consulta, prontos (itens 1 a 10).
 
 ## Como usar este arquivo
 
@@ -139,7 +139,7 @@ São decorativos: `aria-hidden` no SVG, e o total continua como texto de verdade
   - Mudar a categoria atualiza a lembrança do estabelecimento e o IOF da compra. Os lançamentos antigos só mudam se o pedido disser.
   - Pronto quando: os testes provam que os antigos ficam intactos por padrão e mudam quando pedido.
 
-- [ ] **10. Mostrar o Extrato** (Blocked by: 7, 9)
+- [x] **10. Mostrar o Extrato** (Blocked by: 7, 9)
   - Tira da nota, busca, filtros, parcelas e IOF agrupado sob a compra. Filtros ficam na URL.
   - Pronto quando: a tela confere com `3 Extrato` e os filtros funcionam combinados.
 
