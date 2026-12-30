@@ -1,0 +1,27 @@
+{
+  "$schema": "https://json.schemastore.org/claude-code-settings.json",
+  "permissions": {
+    "deny": [
+      "Read(//**/*.ofx)",
+      "Read(//**/*.OFX)",
+      "Read(//**/.env)",
+      "Bash(git push *--force*)",
+      "Bash(git push -f*)",
+      "Bash(git push * -f*)",
+      "Bash(git push * +*)"
+    ],
+    "ask": [
+      "Edit(/backend/migrations/**)",
+      "Edit(/backend/pyproject.toml)",
+      "Edit(/frontend/package.json)",
+      "Bash(make migrate*)",
+      "Bash(alembic *)",
+      "Bash(uv run *alembic *)",
+      "Bash(uv add *)",
+      "Bash(uv remove *)",
+      "Bash(npm install *)",
+      "Bash(npm i *)",
+      "Bash(npm uninstall *)"
+    ]
+  }
+}

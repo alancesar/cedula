@@ -1,0 +1,47 @@
+import { useEffect, useRef } from 'react'
+import { Outlet, ScrollRestoration, useLocation, useMatches } from 'react-router'
+import { AppHeader } from '@/components/AppHeader'
+import { pageTitleId } from '@/components/PageTitle'
+import { showsUploadLink, type UploadLinkRule } from '@/lib/upload-link'
+
+/** What each page tells the layout, in its route's `handle`. */
+export type PageHandle = { uploadLink: UploadLinkRule }
+
+// Item 14 supplies hasStatements; until then the answer is unknown.
+export function AppLayout({ hasStatements }: { hasStatements?: boolean }) {
+  const matches = useMatches()
+  const { uploadLink } = matches[matches.length - 1].handle as PageHandle
+  const { pathname } = useLocation()
+  const mainRef = useRef<HTMLElement>(null)
+  const focusedPath = useRef(pathname)
+
+  // The link just used may leave the screen with the old page, and nothing else
+  // tells a screen reader that the page changed. Filters in the URL do not count.
+  useEffect(() => {
+    if (focusedPath.current === pathname) return
+    focusedPath.current = pathname
+    mainRef.current?.focus({ preventScroll: true })
+  }, [pathname])
+
+  return (
+    <div className="mx-auto flex min-h-svh max-w-360 flex-col px-16 pb-16">
+      <a
+        href="#conteudo"
+        className="sr-only rounded-sm bg-card text-sm font-semibold outline-2 outline-ring focus:not-sr-only focus:absolute focus:top-6 focus:left-16 focus:px-4 focus:py-2.5"
+      >
+        Pular para o conteúdo
+      </a>
+      <AppHeader showUploadLink={showsUploadLink(uploadLink, hasStatements)} />
+      <main
+        ref={mainRef}
+        id="conteudo"
+        tabIndex={-1}
+        aria-labelledby={pageTitleId}
+        className="flex flex-col gap-6 pt-10 outline-none"
+      >
+        <Outlet />
+      </main>
+      <ScrollRestoration />
+    </div>
+  )
+}

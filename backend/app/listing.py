@@ -1,0 +1,261 @@
+import unicodedata
+from collections import defaultdict
+from collections.abc import Sequence
+from dataclasses import dataclass, field
+from datetime import date
+
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from app.errors import ApiError
+from app.importing import Counts, count_transactions
+from app.models import (
+    Category,
+    Merchant,
+    Statement,
+    Tag,
+    Transaction,
+    TransactionType,
+    transaction_tags,
+)
+from app.refs import make_ref
+from app.tags import clean_tag, tag_key, unknown_tag
+
+
+@dataclass(frozen=True, slots=True)
+class Filters:
+    """They combine with AND. None, a blank search and False filter nothing."""
+
+    month: date | None = None
+    search: str | None = None
+    category: str | None = None
+    tag: str | None = None
+    uncategorized: bool = False
+
+
+@dataclass(slots=True)
+class Line:
+    ref: str
+    month: date
+    posted_on: date
+    type: TransactionType
+    description: str
+    merchant: str | None
+    installment: tuple[int, int] | None
+    category: str | None
+    amount_cents: int
+    tags: list[str] = field(default_factory=list)
+    matched: bool = True
+
+
+@dataclass(slots=True)
+class Group:
+    """A line of the table: a transaction and, for a purchase, its IOF lines."""
+
+    main: Line
+    iofs: list[Line] = field(default_factory=list)
+
+    @property
+    def lines(self) -> list[Line]:
+        return [self.main, *self.iofs]
+
+
+@dataclass(frozen=True, slots=True)
+class StatementSummary:
+    month: date
+    period_start: date
+    period_end: date
+    counts: Counts
+    # Groups with something to categorize: what the uncategorized filter shows.
+    pending_count: int
+
+
+def list_statements(session: Session) -> list[StatementSummary]:
+    """Every statement, the newest first."""
+    groups: defaultdict[date, list[Group]] = defaultdict(list)
+    for group in _groups(session, None):
+        groups[group.main.month].append(group)
+    return [
+        StatementSummary(
+            month,
+            period_start,
+            period_end,
+            count_transactions(
+                (line.type, line.amount_cents, line.category)
+                for group in groups[month]
+                for line in group.lines
+            ),
+            sum(any(map(_is_uncategorized, group.lines)) for group in groups[month]),
+        )
+        for month, period_start, period_end in session.execute(
+            select(
+                Statement.month, Statement.period_start, Statement.period_end
+            ).order_by(Statement.month.desc())
+        )
+    ]
+
+
+def category_names(session: Session) -> list[str]:
+    return sorted(session.scalars(select(Category.name)), key=_folded)
+
+
+def list_transactions(session: Session, filters: Filters) -> list[Group]:
+    """The groups with at least one line that matches, and which lines do."""
+    if filters.month is not None:
+        same_month = select(Statement.id).where(Statement.month == filters.month)
+        if session.scalars(same_month).first() is None:
+            raise ApiError(
+                404, "unknown_statement", "Não há fatura importada neste mês."
+            )
+    if filters.category is not None:
+        find_category(session, filters.category)
+    wanted_tag = None
+    if filters.tag is not None:
+        wanted_tag = tag_key(clean_tag(filters.tag))
+        if wanted_tag not in map(tag_key, session.scalars(select(Tag.name))):
+            raise unknown_tag()
+    is_searching = bool(filters.search and filters.search.strip())
+    search = _folded(filters.search or "")
+    if is_searching and not search:
+        # Only loose accents: every text would contain what is left of it.
+        return []
+
+    def matches(line: Line, main: Line) -> bool:
+        # The IOF is found through its purchase too, except by category: it has
+        # its own, and each amount must count in only one.
+        related = (line, main)
+        return (
+            (filters.category is None or line.category == filters.category)
+            and (not filters.uncategorized or _is_uncategorized(line))
+            and (
+                wanted_tag is None
+                or any(wanted_tag == tag_key(tag) for x in related for tag in x.tags)
+            )
+            and (
+                not search
+                or any(search in _folded(x.merchant or x.description) for x in related)
+            )
+        )
+
+    found = []
+    for group in _groups(session, filters.month):
+        for line in group.lines:
+            line.matched = matches(line, group.main)
+        if any(line.matched for line in group.lines):
+            found.append(group)
+    # Both sorts are stable, so the file order remains within a day.
+    found.sort(key=lambda group: (group.main.month, group.main.posted_on), reverse=True)
+    return found
+
+
+def matched_counts(groups: Sequence[Group]) -> Counts:
+    return count_transactions(
+        (line.type, line.amount_cents, line.category)
+        for group in groups
+        for line in group.lines
+        if line.matched
+    )
+
+
+def find_category(session: Session, name: str) -> int:
+    # Compared here because a query fails on text that is not valid Unicode.
+    ids = {each.name: each.id for each in session.scalars(select(Category))}
+    category_id = ids.get(name)
+    if category_id is None:
+        raise ApiError(
+            404,
+            "unknown_category",
+            "Esta categoria não existe mais. Atualize a página.",
+        )
+    return category_id
+
+
+def _is_uncategorized(line: Line) -> bool:
+    return line.category is None and line.type is not TransactionType.PAYMENT
+
+
+def _folded(text: str) -> str:
+    """Ignores case, accents and repeated spaces."""
+    decomposed = unicodedata.normalize("NFKD", text.casefold())
+    plain = "".join(c for c in decomposed if not unicodedata.combining(c))
+    # Last, because a loose accent can leave a space behind.
+    return " ".join(plain.split())
+
+
+def _groups(session: Session, month: date | None) -> list[Group]:
+    """The month's transactions, or all of them, in file order."""
+    query = (
+        select(
+            Transaction.id,
+            Transaction.statement_id,
+            Transaction.iof_source_id,
+            Statement.month,
+            Statement.file_hash,
+            Transaction.posted_on,
+            Transaction.type,
+            Transaction.description,
+            Merchant.name,
+            Transaction.installment_number,
+            Transaction.installment_count,
+            Category.name,
+            Transaction.amount_cents,
+        )
+        .select_from(Transaction)
+        .join(Statement, Transaction.statement_id == Statement.id)
+        .outerjoin(Merchant, Transaction.merchant_id == Merchant.id)
+        .outerjoin(Category, Transaction.category_id == Category.id)
+        .order_by(Transaction.id)
+    )
+    links = (
+        select(transaction_tags.c.transaction_id, Tag.name)
+        .join(Tag, transaction_tags.c.tag_id == Tag.id)
+        .join(Transaction, transaction_tags.c.transaction_id == Transaction.id)
+        .join(Statement, Transaction.statement_id == Statement.id)
+    )
+    if month is not None:
+        query = query.where(Statement.month == month)
+        links = links.where(Statement.month == month)
+
+    lines: dict[int, Line] = {}
+    sources: dict[int, int | None] = {}
+    positions: defaultdict[int, int] = defaultdict(int)
+    for (
+        id_,
+        statement_id,
+        source_id,
+        statement_month,
+        file_hash,
+        posted_on,
+        type_,
+        description,
+        merchant,
+        number,
+        count,
+        category,
+        amount_cents,
+    ) in session.execute(query):
+        lines[id_] = Line(
+            ref=make_ref(statement_month, file_hash, positions[statement_id]),
+            month=statement_month,
+            posted_on=posted_on,
+            type=type_,
+            description=description,
+            merchant=merchant,
+            installment=None if number is None else (number, count),
+            category=category,
+            amount_cents=amount_cents,
+        )
+        sources[id_] = source_id
+        positions[statement_id] += 1
+
+    for id_, tag in session.execute(links):
+        lines[id_].tags.append(tag)
+    for line in lines.values():
+        line.tags.sort(key=tag_key)
+
+    groups = {id_: Group(lines[id_]) for id_ in lines if sources[id_] is None}
+    for id_, source_id in sources.items():
+        if source_id is not None:
+            # The purchase is always in the same statement.
+            groups[source_id].iofs.append(lines[id_])
+    return list(groups.values())

@@ -1,0 +1,78 @@
+# Finance
+
+Local web app that shows where the credit card money went. Every month the user
+exports the closed Nubank statement as OFX, uploads it, categorizes the
+transactions and analyzes them. FastAPI + SQLite backend, React frontend, one
+user, no authentication.
+
+## Commands
+
+| Command | Does |
+|---|---|
+| `make install` | Installs both sides from the lockfiles (uv, Node 24.15+) |
+| `make dev` | API on 127.0.0.1:8000 and page on 127.0.0.1:5173 |
+| `make migrate` | Creates or updates the database |
+| `make check` | Lint, type check, tests and build: the gate for every change |
+
+## Working contract
+
+- **Contract first.** Before a non-trivial change, state `goal`, `constraints`,
+  `non_goals` and `done_when`.
+- **Failing test first.** Show the test failing on the current code, then fix it.
+- **Evidence, not self-report.** "Done" comes with the output of `make check`.
+- **Stop honestly.** Same failure twice, or 3 failed attempts: stop and report
+  `EXPECTED` vs `SAW` and what was tried.
+- **Memory.** Keep long-task state in `PROGRESS.md` (gitignored, never commit it).
+  Private context (the design file, reference figures, history of decisions) lives
+  outside the repository. `CLAUDE.local.md`, also gitignored, says where. If it is
+  missing, ask the user instead of guessing.
+
+## Rules
+
+- **Real statements are private.** Never open, search for, copy or commit `.ofx`
+  files or the contents of `backend/finance.db`. Tests use invented data, built
+  in memory. If the real file must settle a question, give the user a command
+  that prints only counts or masked text. This includes `ROADMAP.md` item 16.
+  - Exception, approved by the user: the statement in `data/` may be passed to the
+    app itself, on a temporary database, by a command that prints only counts,
+    totals and the situation. Never print, log or screenshot descriptions,
+    merchants or single amounts. Automated tests never use it.
+- **Nothing private in the repository**, including commits and pull requests: no
+  real amounts, counts or periods, and no links to private projects. Examples and
+  tests use invented values. Private facts go to the project memory.
+- **Tests never touch the real database.** `backend/tests/conftest.py` points
+  every test to a temporary one.
+- **Dependencies need the user's approval**, including dev dependencies. Decision
+  D4 in `ROADMAP.md` lists the approved ones.
+- **Checks only get stricter.** Do not delete, skip or loosen tests, lint rules
+  or warnings to get to green.
+- **Do not guess about money.** An ambiguous line stays unlinked or is rejected
+  with a clear message; it is never silently dropped or changed.
+- **Language.** English: code, comments, commits, pull requests, this file and
+  `docs/`. Brazilian Portuguese: text shown to the user, `RESUMO.md`, `ROADMAP.md`.
+- **Commits.** Conventional Commits, with the reason in the body.
+
+## Gates
+
+| Undo cost | Examples | Gate |
+|---|---|---|
+| One click | Docs, tests, isolated fixes | Green `make check` |
+| Cleanup | Import rules, API, shared code, screens | Green `make check` + `reviewer` in a separate context |
+| None | Migrations, deleting data, rewriting pushed history | The user's explicit approval first |
+
+The user merges every pull request.
+
+## Map
+
+| Path | Holds |
+|---|---|
+| `RESUMO.md` | The specification. It changes only with the user's approval |
+| `ROADMAP.md` | Order of work, acceptance criteria, design tokens, decisions D1 to D4 |
+| `docs/decisions.md` | Technical decisions and why. Read before structural changes |
+| `backend/app/ofx.py` | Reads the OFX file into raw transactions |
+| `backend/app/interpretation.py` | Type, merchant, installment and IOF links |
+| `backend/app/importing.py` | Imports and replaces statements |
+| `backend/app/listing.py`, `editing.py`, `refs.py`, `tags.py` | Lists and edits transactions |
+| `backend/app/models.py`, `backend/migrations/` | Database schema |
+| `frontend/src/` | React app; generated shadcn/ui components in `components/ui/` |
+| `.agents/` | Skills and subagents, symlinked into `.claude/` |

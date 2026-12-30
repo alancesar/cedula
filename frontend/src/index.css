@@ -1,0 +1,121 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
+@import "@fontsource-variable/hanken-grotesk/index.css";
+/* Not index.css: that file has no opsz axis, and without it the comma of a
+   total almost disappears. */
+@import "@fontsource-variable/bodoni-moda/opsz.css";
+
+/* There is no dark theme. This keeps the `dark:` classes of generated
+   components from following the system preference. */
+@custom-variant dark (&:is(.dark *));
+
+/* `static` emits every token, so that SVG and inline styles can use the ones
+   that no class mentions. */
+@theme inline static {
+    --font-sans: "Hanken Grotesk Variable", ui-sans-serif, system-ui, sans-serif;
+    --font-display: "Bodoni Moda Variable", ui-serif, Georgia, serif;
+    --font-display--font-variation-settings: "opsz" 18;
+    --font-heading: var(--font-sans);
+
+    --text-sm: 15px;
+    --text-sm--line-height: 20px;
+    --text-base: 16px;
+    --text-base--line-height: 24px;
+    --text-2xl: 28px;
+    --text-2xl--line-height: 36px;
+    --text-4xl: 44px;
+    --text-4xl--line-height: 52px;
+
+    /* One radius, whatever size a generated component asks for. */
+    --radius-xs: var(--radius);
+    --radius-sm: var(--radius);
+    --radius-md: var(--radius);
+    --radius-lg: var(--radius);
+    --radius-xl: var(--radius);
+    --radius-2xl: var(--radius);
+    --radius-3xl: var(--radius);
+    --radius-4xl: var(--radius);
+
+    --color-background: var(--background);
+    --color-foreground: var(--foreground);
+    --color-card: var(--card);
+    --color-card-foreground: var(--card-foreground);
+    --color-popover: var(--popover);
+    --color-popover-foreground: var(--popover-foreground);
+    --color-primary: var(--primary);
+    --color-primary-foreground: var(--primary-foreground);
+    --color-secondary: var(--secondary);
+    --color-secondary-foreground: var(--secondary-foreground);
+    --color-muted: var(--muted);
+    --color-muted-foreground: var(--muted-foreground);
+    --color-accent: var(--accent);
+    --color-accent-foreground: var(--accent-foreground);
+    --color-destructive: var(--destructive);
+    --color-border: var(--border);
+    --color-input: var(--input);
+    --color-ring: var(--ring);
+    --color-chart-1: var(--chart-1);
+    --color-chart-muted: var(--chart-muted);
+    --color-iris-start: var(--iris-start);
+    --color-iris-mid: var(--iris-mid);
+    --color-iris-end: var(--iris-end);
+}
+
+:root {
+    /* Drawn in Paper: the table in ROADMAP.md. */
+    --background: #F5F7F8;
+    --card: #FFFFFF;
+    --foreground: #1B2A4A;
+    --muted-foreground: #54617D;
+    --border: #D3D9E3;
+    --input: #B4BDCF;
+    --accent: #E8EBF5;
+    --primary: #1B2A4A;
+    --primary-foreground: #F5F7F8;
+    --destructive: #A8325A;
+    --chart-1: #4B4E9E;
+    --chart-muted: #9AA6BF;
+    --iris-start: #1F6F8B;
+    --iris-mid: #4B4E9E;
+    --iris-end: #A8325A;
+    --radius: 4px;
+
+    /* Required by shadcn/ui and derived from the ones above. */
+    --card-foreground: var(--foreground);
+    --popover: var(--card);
+    --popover-foreground: var(--foreground);
+    --secondary: var(--accent);
+    --secondary-foreground: var(--foreground);
+    --muted: var(--accent);
+    --accent-foreground: var(--foreground);
+    --ring: var(--chart-1);
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring;
+    }
+  body {
+    @apply bg-background text-foreground;
+    }
+  html {
+    @apply font-sans antialiased;
+    font-synthesis: none;
+    }
+}
+
+/* Engraved lines across the letters. Only on screen and with the page's own
+   colors: elsewhere the background may be dropped, and transparent text with it. */
+@utility text-engraved {
+  color: var(--color-foreground);
+  /* The engraving only paints inside the box, and the comma's tail and the last
+     digit reach past it. The margin gives back the height. */
+  padding: 0 0.15em 0.15em 0;
+  margin-bottom: -0.15em;
+  @media screen and (forced-colors: none) {
+    color: transparent;
+    background-image: repeating-linear-gradient(var(--color-foreground) 0 3px, #8E99C2 3px 4px);
+    background-clip: text;
+  }
+}

@@ -1,0 +1,26 @@
+{
+  "skills": {
+    "ai-readiness": {
+      "commit": "f0efd6d0e69da95d355caf3bdef023113f26212d",
+      "computedHash": "caf61b9c729664b046a045c6c07fa55a9a6f6e197320ff78031bc48b601a51aa",
+      "skillPath": "skills/ai-readiness/SKILL.md",
+      "source": "alancesar/ai-setup",
+      "sourceType": "github"
+    },
+    "branch-cleanup": {
+      "commit": "f0efd6d0e69da95d355caf3bdef023113f26212d",
+      "computedHash": "db3b039073765cc2551658cb9370e37bed56061b61735f20f98483dd38f9d41a",
+      "skillPath": "skills/branch-cleanup/SKILL.md",
+      "source": "alancesar/ai-setup",
+      "sourceType": "github"
+    },
+    "milestone-runner": {
+      "commit": "f0efd6d0e69da95d355caf3bdef023113f26212d",
+      "computedHash": "9e619855c01cef1374df4b17360445332f01ac5caf972651b65bb6eaa289aa7f",
+      "skillPath": "skills/milestone-runner/SKILL.md",
+      "source": "alancesar/ai-setup",
+      "sourceType": "github"
+    }
+  },
+  "version": 2
+}

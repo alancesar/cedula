@@ -1,0 +1,34 @@
+[project]
+name = "finance-backend"
+version = "0.1.0"
+description = "API local do controle de finanças"
+requires-python = "==3.14.*"
+dependencies = [
+    "alembic>=1.20.1",
+    "fastapi>=0.170.1",
+    "ofxtools==1.5.0",
+    "sqlalchemy>=2.1.10",
+    "uvicorn>=0.58.0",
+]
+
+[dependency-groups]
+dev = [
+    "httpx2>=2.18.4",
+    "pytest>=9.2.0",
+    "ruff>=0.17.8",
+]
+
+[tool.uv]
+package = false
+
+[tool.alembic]
+script_location = "%(here)s/migrations"
+prepend_sys_path = ["."]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+filterwarnings = ["error"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP"]

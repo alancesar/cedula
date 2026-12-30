@@ -1,0 +1,32 @@
+# Real statements never go into Git
+*.ofx
+*.OFX
+data/
+
+# Links this checkout to the private project memory
+CLAUDE.local.md
+
+# Local milestone-runner state
+PROGRESS.md
+
+# macOS
+.DS_Store
+
+# Local SQLite database
+*.db
+*.db-*
+*.sqlite
+*.sqlite-*
+*.sqlite3
+*.sqlite3-*
+
+# Python
+.venv/
+__pycache__/
+.pytest_cache/
+.ruff_cache/
+
+# Frontend
+node_modules/
+dist/
+*.tsbuildinfo
