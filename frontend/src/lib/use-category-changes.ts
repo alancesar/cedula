@@ -22,8 +22,13 @@ export type OpenRow = {
   order: string[]
   text: string
   error: string | null
-  /** The question came back because its numbers were no longer true. */
-  hasNewNumbers: boolean
+  /**
+   * `new` when the question came back because its numbers were no longer true, and
+   * `unread` while the new ones could not be read: `category` still has the old.
+   */
+  numbers: 'shown' | 'new' | 'unread'
+  /** A change of this category had no answer: it may still turn out to be saved. */
+  isUncertain: boolean
 }
 
 type Unverified = { change: Change; before: string[]; readAt: number }
@@ -104,6 +109,12 @@ export function useCategoryChanges() {
 
   const summaryState = () => queryClient.getQueryState(categoriesSummaryQuery.queryKey)
 
+  /** The list, unless what is in memory is older than the last change. */
+  function freshSummary(): CategoriesSummary | null {
+    const query = summaryState()
+    return query?.data && !query.isInvalidated ? query.data : null
+  }
+
   function openRow(kind: OpenRow['kind'], category: CategorySummary) {
     if (latest.current.busy || error || !summary) return
     const order = summary.categories.map(({ name }) => name)
@@ -115,7 +126,8 @@ export function useCategoryChanges() {
         order,
         text: category.name,
         error: null,
-        hasNewNumbers: false,
+        numbers: 'shown',
+        isUncertain: false,
       },
     })
   }
@@ -164,7 +176,7 @@ export function useCategoryChanges() {
 
   function remove() {
     const { open, busy } = latest.current
-    if (busy || error || open?.kind !== 'remove') return
+    if (busy || error || open?.kind !== 'remove' || open.numbers === 'unread') return
     const { name, transaction_count, merchant_count } = open.category
     void send({
       kind: 'remove',
@@ -218,20 +230,18 @@ export function useCategoryChanges() {
   }
 
   async function finish(change: Change, before: string[], outcome: Outcome, wasLost: boolean) {
-    const readBefore = summaryState()?.dataUpdatedAt
     // Even when the user left, and after a refusal: the screen may be outdated.
     await queryClient.invalidateQueries()
     if (!isHere.current) return
-    const now = summaryState()
-    if (outcome.result === 'unread' && now?.data && now.dataUpdatedAt !== readBefore) {
-      // This reading worked, so there is nothing left to ask the user.
-      outcome = { result: judge(change, before, namesOf(now.data)) }
-    }
+    const isKnown = outcome.result === 'saved' || outcome.result === 'refused'
+    const now = freshSummary()
+    // This reading is newer, and the change may have been saved only now.
+    if (!isKnown && now) outcome = { result: judge(change, before, namesOf(now)) }
     conclude(change, before, outcome, wasLost)
   }
 
   function conclude(change: Change, before: string[], outcome: Outcome, wasLost: boolean) {
-    const query = summaryState()
+    const now = freshSummary()
     const { open, created, problems } = latest.current
     const next: Partial<State> = { busy: null, held: null }
     // Typed text stays wherever it is until its change is known to be saved.
@@ -255,7 +265,12 @@ export function useCategoryChanges() {
             : null
       }
     } else if (outcome.result !== 'refused') {
-      const unverified = { change, before, readAt: query?.dataUpdatedAt ?? 0 }
+      const unverified = { change, before, readAt: summaryState()?.dataUpdatedAt ?? 0 }
+      if (change.kind !== 'create' && open?.category.name === change.name) {
+        const isGone = now !== null && !namesOf(now).includes(change.name)
+        // The notice below says all that is known about a row that is gone.
+        next.open = isGone ? null : { ...open, isUncertain: true }
+      }
       next.problems = [
         ...problems,
         {
@@ -269,25 +284,34 @@ export function useCategoryChanges() {
     } else if (open?.kind === 'rename') {
       next.open = { ...open, error: outcome.error.message }
     } else {
-      const now = query?.data?.categories.find(({ name }) => name === change.name)
-      if (open && now && outcome.error.code === 'category_changed') {
+      if (open && outcome.error.code === 'category_changed') {
         // Another question, which has to be read and answered again.
-        next.open = { ...open, id: ++lastId, category: now, hasNewNumbers: true }
+        next.open = askAgain(open, now)
         next.focus = null
-      } else if (now) {
+      } else {
         next.problems = [
           ...problems,
           { id: ++lastId, title: 'Nada foi removido', text: outcome.error.message },
         ]
       }
-      // Without `now`, the effect below says that it no longer exists.
     }
     update(next)
   }
 
+  /** If the category is gone, `reviewList` says so. */
+  function askAgain(open: OpenRow, now: CategoriesSummary | null): OpenRow {
+    const category = now?.categories.find(({ name }) => name === open.category.name)
+    return {
+      ...open,
+      id: ++lastId,
+      category: category ?? open.category,
+      numbers: category ? 'new' : 'unread',
+    }
+  }
+
   /** When the list is read again, whatever the reason. */
   const reviewList = useEffectEvent(() => {
-    const { busy, open, problems } = latest.current
+    const { busy, problems } = latest.current
     if (busy || !data) return
     const lost = problems.find(({ unverified }) => unverified)
     if (lost?.unverified && lost.unverified.readAt !== dataUpdatedAt) {
@@ -296,9 +320,14 @@ export function useCategoryChanges() {
       conclude(change, before, { result: judge(change, before, namesOf(data)) }, true)
     }
     const row = latest.current.open
-    if (!row || data.categories.some(({ name }) => name === row.category.name)) return
+    if (!row) return
+    if (namesOf(data).includes(row.category.name)) {
+      const now = freshSummary()
+      if (row.numbers === 'unread' && now) update({ open: askAgain(row, now) })
+      return
+    }
     const typed = cleanName(row.text)
-    const isUnsaved = open?.kind === 'rename' && typed !== '' && typed !== row.category.name
+    const isUnsaved = row.kind === 'rename' && typed !== '' && typed !== row.category.name
     update({
       open: null,
       problems: [
@@ -306,7 +335,9 @@ export function useCategoryChanges() {
         {
           id: ++lastId,
           title: `A categoria ${row.category.name} não existe mais`,
-          text: `Ela foi removida ou renomeada em outro lugar.${isUnsaved ? ` “${typed}” não foi salvo.` : ''}`,
+          text: row.isUncertain
+            ? 'Ela foi removida ou renomeada, talvez pela mudança que ficou sem resposta. Confira a lista.'
+            : `Ela foi removida ou renomeada em outro lugar.${isUnsaved ? ` “${typed}” não foi salvo.` : ''}`,
         },
       ],
     })

@@ -538,6 +538,22 @@ def test_simultaneous_creates_make_one_category(client, attempt):
             assert_error(response, exists(stored))
 
 
+def test_a_rename_waits_for_another_write_and_sees_it(client, engine):
+    """The other one holds the lock before the rename starts, and commits later."""
+    with ThreadPoolExecutor(1) as pool:
+        with engine.begin() as connection:
+            connection.execute(text("UPDATE cards SET name = name"))
+            waiting = pool.submit(rename, client, "Pets", "Bichos")
+            with pytest.raises(TimeoutError):
+                waiting.result(timeout=0.3)
+            # Only the app sees the two spellings as the same name.
+            connection.execute(text("INSERT INTO categories (name) VALUES ('bichos')"))
+        response = waiting.result(timeout=10)
+
+    assert_error(response, exists("bichos"))
+    assert "Pets" in names(client)
+
+
 def test_a_removal_waits_for_a_running_import_and_sees_it(used, engine):
     with ThreadPoolExecutor(1) as pool:
         with engine.begin() as connection:

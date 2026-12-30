@@ -588,6 +588,206 @@ describe('sem resposta, nada é reenviado', () => {
   })
 })
 
+describe('sem resposta e sem como saber, nada diz que não foi salvo', () => {
+  const alerts = () => screen.getAllByRole('alert').map((each) => each.textContent)
+
+  test('renomeada, e renomeada de novo em outra aba', async () => {
+    isHeld = true
+    failures = ['lost']
+    await open()
+    await press(button('Renomear Pets'))
+    await type(renameField('Pets'), 'Bichos')
+    await key('Enter')
+    // As if it had been saved, and then renamed by the other tab.
+    find('Pets').name = 'Animais'
+    await held.shift()!()
+
+    expect(alerts()).toHaveLength(1)
+    expect(alert()).toContain('a lista não mostra se a mudança de Pets para “Bichos” foi salva')
+    expect(text()).not.toContain('não foi salvo')
+    expect(names()).toEqual(['Moradia', 'Animais', 'Lazer', 'Ajustes'])
+    expect(focused()).not.toBe(document.body)
+  })
+
+  test('uma remoção, com um nome novo na lista', async () => {
+    isHeld = true
+    failures = ['lost']
+    await open()
+    await press(button('Remover Pets'))
+    await readQuestion()
+    await press(button('Remover'))
+    find('Pets').name = 'Animais'
+    await held.shift()!()
+
+    expect(alerts()).toHaveLength(1)
+    expect(alert()).toContain('a lista não mostra se a remoção de Pets foi salva')
+    expect(text()).not.toContain('em outro lugar')
+  })
+
+  test('uma criação, com o nome já criado em outra aba', async () => {
+    store.push(category('Viagem'))
+    await open()
+    failures = ['lost']
+    await type(field(), 'Viagem')
+    await key('Enter')
+
+    expect(alerts()).toHaveLength(1)
+    expect(alert()).toContain('a lista não mostra se a criação de “Viagem” foi salva')
+    expect(text()).not.toContain('não foi salvo')
+    expect(field().value).toBe('Viagem')
+  })
+
+  test('a que chega atrasada, depois de não aparecer como salva', async () => {
+    failures = ['lost']
+    await open()
+    await press(button('Renomear Pets'))
+    await type(renameField('Pets'), 'Bichos')
+    await key('Enter')
+    expect(alert()).toContain('A mudança não aparece como salva')
+    find('Pets').name = 'Bichos'
+    await refetch()
+
+    expect(alerts()[1]).toContain('A categoria Pets não existe mais')
+    expect(alerts()[1]).toContain('talvez pela mudança que ficou sem resposta')
+    expect(text()).not.toContain('não foi salvo')
+    expect(text()).not.toContain('em outro lugar')
+  })
+
+  test('a que ficou sem leitura, com o aviso já fechado', async () => {
+    failures = ['lost-after-saving']
+    await open()
+    await press(button('Renomear Pets'))
+    await type(renameField('Pets'), 'Bichos')
+    isDown = true
+    await key('Enter')
+    await settle(5000)
+    await press(button('Fechar aviso'))
+    isDown = false
+    await refetch()
+
+    expect(names()).toContain('Bichos')
+    expect(alert()).toContain('talvez pela mudança que ficou sem resposta')
+    expect(text()).not.toContain('não foi salvo')
+  })
+})
+
+test('uma leitura de fundo resolve a mudança sem resposta, e só uma leitura nova', async () => {
+  failures = ['lost-after-saving']
+  await open()
+  await press(button('Renomear Pets'))
+  await type(renameField('Pets'), 'Bichos')
+  isDown = true
+  await key('Enter')
+  await settle(5000)
+  // What is in memory is from before the change, and proves nothing.
+  expect(button('Verificar')).toBeTruthy()
+  expect(text()).not.toContain('A mudança não aparece como salva')
+  isDown = false
+  await refetch()
+
+  expect(screen.queryByRole('button', { name: 'Verificar' })).toBeNull()
+  expect(screen.queryByRole('alert')).toBeNull()
+  expect(text()).toContain('mas a mudança foi salva. Pets agora se chama Bichos.')
+  expect(screen.queryByRole('textbox', { name: /^Novo nome/ })).toBeNull()
+  expect(writes).toHaveLength(1)
+})
+
+test('"Verificar" não apaga o nome digitado depois', async () => {
+  failures = ['lost-after-saving']
+  await open()
+  await type(field(), 'Viagem')
+  isDown = true
+  await key('Enter')
+  await settle(5000)
+  await type(field(), 'Jardim')
+  isDown = false
+  await press(button('Verificar'))
+  await settle(3000)
+
+  expect(text()).toContain('Categoria Viagem criada.')
+  expect(field().value).toBe('Jardim')
+})
+
+describe('o resultado não tira o foco de onde a pessoa está', () => {
+  test('de uma linha, ao criar', async () => {
+    isHeld = true
+    await open()
+    await type(field(), 'Viagem')
+    await key('Enter')
+    button('Renomear Pets').focus()
+    await held.shift()!()
+    expect(text()).toContain('Categoria Viagem criada.')
+    expect(focused()).toBe(button('Renomear Pets'))
+  })
+
+  test('do campo de criar, ao renomear', async () => {
+    isHeld = true
+    await open()
+    await press(button('Renomear Pets'))
+    await type(renameField('Pets'), 'Bichos')
+    await key('Enter')
+    field().focus()
+    await held.shift()!()
+    expect(names()).toContain('Bichos')
+    expect(focused()).toBe(field())
+  })
+
+  test('do campo de criar, quando a pergunta volta', async () => {
+    await open()
+    await press(button('Remover Pets'))
+    await readQuestion()
+    isHeld = true
+    find('Pets').transaction_count = 6
+    await press(button('Remover'))
+    await type(field(), 'Via')
+    await held.shift()!()
+    expect(alert()).toContain('Os números mudaram')
+    expect(focused()).toBe(field())
+    await type(focused()!, 'Viagem')
+    expect(field().value).toBe('Viagem')
+    // And it still cannot be answered in a hurry.
+    await press(button('Remover'))
+    expect(writes).toHaveLength(1)
+  })
+})
+
+test('se os números mudaram e não dá para ler os novos, a pergunta não mostra os antigos', async () => {
+  await open()
+  await press(button('Remover Pets'))
+  await readQuestion()
+  find('Pets').transaction_count = 6
+  isDown = true
+  await press(button('Remover'))
+  await settle(5000)
+
+  expect(text()).toContain('Os números mudaram, e nada foi removido. Não foi possível ler os novos.')
+  expect(text()).not.toContain('4 lançamentos')
+  expect(button('Remover').getAttribute('aria-disabled')).toBe('true')
+  await readQuestion()
+  await press(button('Remover'))
+  expect(writes).toHaveLength(1)
+
+  isDown = false
+  await press(button('Tentar de novo'))
+  await settle(3000)
+  expect(text()).toContain('Remover Pets? 6 lançamentos')
+  expect(text()).not.toContain('Não foi possível ler os novos')
+  expect(focused()).toBe(button('Manter'))
+  await readQuestion()
+  await press(button('Remover'))
+  expect(writes[1][1].transaction_count).toBe('6')
+  expect(names()).not.toContain('Pets')
+})
+
+test('a pergunta destaca o nome sem deixar de ser uma frase só', async () => {
+  await open()
+  await press(button('Remover Pets'))
+  const question = screen.getByRole('group', {
+    name: 'Remover Pets? 4 lançamentos em todas as faturas e 1 estabelecimento ficam sem categoria. Não dá para desfazer.',
+  })
+  expect(question.querySelector('strong')!.textContent).toBe('Remover Pets?')
+})
+
 describe('sair da página durante uma mudança', () => {
   test.each([undefined, 'lost', 'lost-after-saving'] as const)(
     'não pergunta, e o resultado (%s) atualiza o que as outras telas mostram',

@@ -156,9 +156,9 @@ function Row({
       className={cn('*:border-b *:p-0', open ? 'h-15 bg-accent' : 'h-12.5')}
     >
       <th scope="row" className="font-semibold">
-        <div className="pr-4 pl-4 wrap-anywhere">
+        <div className="px-4 py-2 wrap-anywhere">
           {open ? (
-            <div className="w-75 py-2">
+            <div className="w-75">
               <NameField
                 label={`Novo nome de ${name}`}
                 data-control="rename"
@@ -227,12 +227,16 @@ function RenameRow({
 function QuestionRow({ open, changes }: { open: OpenRow; changes: CategoryChanges }) {
   const { name, transaction_count, merchant_count } = open.category
   const isBusy = changes.busy !== null
+  const isUnread = open.numbers === 'unread'
+  const rowRef = useRef<HTMLTableRowElement>(null)
   const keepRef = useRef<HTMLButtonElement>(null)
   const openedAt = useRef(Infinity)
   useEffect(() => {
     openedAt.current = performance.now()
+    // When the question comes back, the user may be typing somewhere else. With the
+    // row's old control gone, the focus is in something that has the row inside.
     // Not on the button that removes, so that Enter loses nothing.
-    keepRef.current?.focus()
+    if (document.activeElement?.contains(rowRef.current)) keepRef.current?.focus()
   }, [])
 
   function guard(event: KeyboardEvent | MouseEvent) {
@@ -245,6 +249,7 @@ function QuestionRow({ open, changes }: { open: OpenRow; changes: CategoryChange
 
   return (
     <tr
+      ref={rowRef}
       data-ref={name}
       onKeyDownCapture={guard}
       onClickCapture={guard}
@@ -260,13 +265,15 @@ function QuestionRow({ open, changes }: { open: OpenRow; changes: CategoryChange
           className="flex items-center justify-between gap-8 px-4 py-3"
         >
           <div>
-            {open.hasNewNumbers && (
+            {open.numbers !== 'shown' && (
               <p role="alert" className="font-semibold text-destructive">
-                Os números mudaram, e nada foi removido. Confira de novo.
+                {`Os números mudaram, e nada foi removido. ${isUnread ? 'Não foi possível ler os novos.' : 'Confira de novo.'}`}
               </p>
             )}
             <p id={`pergunta-${open.id}`} className="wrap-anywhere">
-              {`Remover ${name}? ${removalText(transaction_count, merchant_count)} Não dá para desfazer.`}
+              <strong className="font-bold">{`Remover ${name}?`}</strong>
+              {!isUnread && ` ${removalText(transaction_count, merchant_count)}`}
+              {' Não dá para desfazer.'}
             </p>
           </div>
           <div className="flex shrink-0 items-center gap-5">
@@ -282,7 +289,7 @@ function QuestionRow({ open, changes }: { open: OpenRow; changes: CategoryChange
             <ActionButton
               size="sm"
               data-control="remove"
-              isBlocked={changes.isBlocked}
+              isBlocked={changes.isBlocked || isUnread}
               onClick={changes.remove}
               className="bg-destructive px-4 hover:bg-destructive/90"
             >
