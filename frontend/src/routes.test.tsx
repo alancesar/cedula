@@ -50,7 +50,9 @@ function currentLinks() {
     .map((link) => link.textContent)
 }
 
-const uploadLink = () => screen.queryByRole('link', { name: 'Enviar fatura' })
+/** The one in the header. */
+const uploadLink = () =>
+  within(screen.getByRole('banner')).queryByRole('link', { name: 'Enviar fatura' })
 
 const screens = [
   { path: '/', title: 'Análise', current: ['Análise'], upload: true },
@@ -131,6 +133,10 @@ describe('"Enviar fatura" depende de haver faturas só na Análise', () => {
       expect((await screen.findAllByText('Nenhuma fatura por aqui')).length).toBeGreaterThan(0)
     } else if (path === '/' && hasStatements) {
       expect(await screen.findByRole('list', { name: 'Mês a mês' })).toBeTruthy()
+    } else if (path === '/extrato' && hasStatements === false) {
+      // The empty page has a link of its own, with the same name.
+      const main = within(screen.getByRole('main'))
+      expect(await main.findByRole('link', { name: 'Enviar fatura' })).toBeTruthy()
     } else {
       await act(async () => {})
     }
