@@ -1,10 +1,10 @@
 import type { ReactNode, Ref } from 'react'
-import { useQuery } from '@tanstack/react-query'
+import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { MerchantPicker } from '@/components/analysis/MerchantPicker'
 import { NameSelect } from '@/components/NameSelect'
+import { analysisOptionsQuery } from '@/lib/analysis-api'
 import type { AnalysisFilters } from '@/lib/analysis-link'
 import { sameTag } from '@/lib/tag-name'
-import { categoriesQuery, tagsQuery } from '@/lib/transactions-api'
 
 export type AnalysisFilterRefs = {
   merchant: Ref<HTMLButtonElement>
@@ -13,7 +13,7 @@ export type AnalysisFilterRefs = {
 }
 
 export function AnalysisFilterBar({
-  filters: { merchant, category, tag },
+  filters: { month, merchant, category, tag },
   onChange,
   refs,
   children,
@@ -24,8 +24,11 @@ export function AnalysisFilterBar({
   /** On the right: what is left to categorize. */
   children: ReactNode
 }) {
-  const categories = useQuery(categoriesQuery)
-  const tags = useQuery(tagsQuery)
+  // Another month can have other names: the old ones stay until the new ones come.
+  const query = { ...analysisOptionsQuery(month), placeholderData: keepPreviousData }
+  const merchants = useQuery({ ...query, select: (options) => options.merchants })
+  const categories = useQuery({ ...query, select: (options) => options.categories })
+  const tags = useQuery({ ...query, select: (options) => options.tags })
 
   return (
     <div role="search" className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 pt-6">
@@ -33,6 +36,7 @@ export function AnalysisFilterBar({
         <MerchantPicker
           ref={refs.merchant}
           value={merchant}
+          options={merchants}
           onChange={(name) => onChange({ merchant: name })}
         />
         <NameSelect

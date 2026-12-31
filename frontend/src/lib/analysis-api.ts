@@ -135,8 +135,14 @@ export function analysisViewQuery(filters: AnalysisFilters) {
   })
 }
 
-export const merchantsQuery = queryOptions({
-  queryKey: ['merchants'],
-  queryFn: async ({ signal }) =>
-    (await request<{ name: string }[]>('/api/merchants', {}, signal)).map(({ name }) => name),
-})
+/** What the filters offer: the names in the chart's months, whatever is filtered. */
+export type AnalysisOptions = { merchants: string[]; categories: string[]; tags: string[] }
+
+/** The month as in the address: null is the newest statement's. */
+export function analysisOptionsQuery(month: string | null) {
+  const query = month === null ? '' : `?${new URLSearchParams({ month })}`
+  return queryOptions({
+    queryKey: ['analysis-options', month] as const,
+    queryFn: ({ signal }) => request<AnalysisOptions>(`/api/analysis/filters${query}`, {}, signal),
+  })
+}

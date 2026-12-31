@@ -36,6 +36,7 @@ from tests.test_transactions import (
 )
 
 MERCHANTS = "/api/merchants"
+OPTIONS = "/api/analysis/filters"
 UNKNOWN_MERCHANT = (
     404,
     "unknown_merchant",
@@ -853,3 +854,104 @@ def test_an_analysis_during_a_replacement_is_whole(client, attempt):
     for answer in answers:
         assert answer.status_code == 200, answer.text
         assert answer.json() in (old, new)
+
+
+# What the filters offer
+
+
+def offered(client, **params) -> dict[str, list[str]]:
+    """The options, after checking them one by one against the chart."""
+    response = client.get(OPTIONS, params=params)
+    assert response.status_code == 200, response.text
+    options = response.json()
+
+    used = {"merchants": set(), "categories": set(), "tags": set()}
+    for month in months(analysis(client, **params)):
+        for group in listing(client, month=month)["transactions"]:
+            used["merchants"].add(group["merchant"])
+            for line in (group, *group["iofs"]):
+                used["categories"].add(line["category"])
+                used["tags"].update(line["tags"])
+    assert {name: set(each) for name, each in options.items()} == {
+        name: each - {None} for name, each in used.items()
+    }
+
+    for key, names in (
+        ("merchant", options["merchants"]),
+        ("category", options["categories"]),
+        ("tag", options["tags"]),
+    ):
+        assert len(set(names)) == len(names)
+        for name in names:
+            assert any(
+                listing(client, month=month, **{key: name})["matched_count"]
+                for month in months(analysis(client, **params))
+            ), name
+    return options
+
+
+def test_the_options_are_of_the_months_in_the_chart(client):
+    for month, memo, category, tag in (
+        ("2026-05", "Antiga", "Pets", "velha"),
+        ("2026-09", "Setembro", "Lazer e viagem", "praia"),
+        # Nothing in between: these are the six months that end in February.
+        ("2027-02", "Nova", "Outros", "atual"),
+    ):
+        import_month(client, month, buy(memo, fitid=memo))
+        set_category(client, refs(client, memo), category)
+        set_tags(client, refs(client, memo), [tag])
+
+    newest = {
+        "merchants": ["Nova", "Setembro"],
+        "categories": ["Lazer e viagem", "Outros"],
+        "tags": ["atual", "praia"],
+    }
+    assert offered(client) == offered(client, month="2027-02") == newest
+    assert offered(client, month="2026-09") == newest
+    # Too old for that window, so it has its own.
+    assert offered(client, month="2026-05") == {
+        "merchants": ["Antiga"],
+        "categories": ["Pets"],
+        "tags": ["velha"],
+    }
+
+
+def test_the_options_have_every_kind_of_line(client, engine):
+    import_month(
+        client,
+        DECEMBER,
+        CLOUD,
+        IOF,
+        LONE_IOF,
+        ADJUSTMENT,
+        PAYMENT,
+        buy("Loja", "10.00", "only-a-refund"),
+    )
+    set_category(client, refs(client, "Cloud"), "Outros")
+    set_tags(client, refs(client, "Cloud", "Loja"), ["Zebra", "água"])
+    # An IOF can have a category that its purchase does not.
+    run(
+        engine,
+        "UPDATE transactions SET category_id = "
+        "(SELECT id FROM categories WHERE name = 'Educação') "
+        "WHERE type = 'iof' AND iof_source_id IS NOT NULL",
+    )
+
+    assert offered(client) == {
+        "merchants": ["Cloud", "Loja"],
+        "categories": ["Ajustes", "Educação", "Outros"],
+        "tags": ["Zebra", "água"],
+    }
+
+
+def test_without_statements_there_are_no_options(client):
+    assert client.get(OPTIONS).json() == {"merchants": [], "categories": [], "tags": []}
+
+
+@pytest.mark.parametrize(
+    ("month", "code"), [("2020-01", "unknown_statement"), ("abc", "invalid_month")]
+)
+def test_options_of_a_month_that_is_not_there_are_refused(client, month, code):
+    import_month(client, DECEMBER, CLOUD)
+
+    assert client.get(OPTIONS, params={"month": month}).json()["code"] == code
