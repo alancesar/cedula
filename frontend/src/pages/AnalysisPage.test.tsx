@@ -553,6 +553,39 @@ describe('opções dos filtros', () => {
     expect(await menus()).toEqual(recent)
   })
 
+  test('mudam junto com o gráfico, também quando outro programa importa', async () => {
+    await open()
+    store['2027-04'] = [group(line('Loja Prisma', 1000, { month: '2027-04', category: 'Vestuário', tags: ['nova'] }))]
+    await choose('Tag', 'feira')
+    expect(texts('Mês a mês')[2]).toMatch(/^abril de 2027/)
+    expect(await menu('Estabelecimento')).toContain('Loja Prisma')
+    expect(await menu('Categoria')).toContain('Vestuário')
+    expect(await menu('Tag')).toEqual(['curso', 'feira', 'nova'])
+  })
+
+  test('voltam quando tentar de novo funciona', async () => {
+    override = () => refusal('database_busy', 503)
+    await open()
+    expect(await menu('Tag')).toEqual(['Não foi possível carregar a lista'])
+    override = () => undefined
+    await press('Tentar de novo')
+    expect(await menus()).toEqual(recent)
+  })
+
+  test('o estabelecimento fora desses meses está no menu, marcado', async () => {
+    store['2026-05'] = old()
+    const { url } = await open('/?estabelecimento=Hotel+Lua')
+    await act(async () => fireEvent.click(merchantButton()))
+    await settle(20)
+    const own = screen.getByRole('option', { name: 'Hotel Lua' })
+    expect(own.getAttribute('data-checked')).toBe('true')
+    expect(own.getAttribute('aria-selected')).toBe('true')
+    await act(async () => fireEvent.click(screen.getByRole('option', { name: /^Todos os/ })))
+    await settle(20)
+    expect(url()).toBe('')
+    expect(await menu('Estabelecimento')).toEqual(recent[0])
+  })
+
   test('com um filtro que não existe, os menus continuam', async () => {
     await open('/?tag=extinta')
     expect(await menu('Categoria')).toEqual(recent[1])

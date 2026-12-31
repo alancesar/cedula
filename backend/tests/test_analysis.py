@@ -925,10 +925,12 @@ def test_the_options_have_every_kind_of_line(client, engine):
         LONE_IOF,
         ADJUSTMENT,
         PAYMENT,
-        buy("Loja", "10.00", "only-a-refund"),
+        buy("loja", "10.00", "only-a-refund"),
+        buy("Água", "-1.00", "water"),
+        buy("Zinco", "-1.00", "zinc"),
     )
     set_category(client, refs(client, "Cloud"), "Outros")
-    set_tags(client, refs(client, "Cloud", "Loja"), ["Zebra", "água"])
+    set_tags(client, refs(client, "Cloud", "loja"), ["Zebra", "água", "abacaxi"])
     # An IOF can have a category that its purchase does not.
     run(
         engine,
@@ -938,9 +940,9 @@ def test_the_options_have_every_kind_of_line(client, engine):
     )
 
     assert offered(client) == {
-        "merchants": ["Cloud", "Loja"],
+        "merchants": ["Água", "Cloud", "loja", "Zinco"],
         "categories": ["Ajustes", "Educação", "Outros"],
-        "tags": ["Zebra", "água"],
+        "tags": ["abacaxi", "Zebra", "água"],
     }
 
 

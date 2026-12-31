@@ -1,5 +1,4 @@
 import type { Ref } from 'react'
-import type { UseQueryResult } from '@tanstack/react-query'
 import {
   Select,
   SelectContent,
@@ -7,6 +6,9 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
+
+/** As a query has it: without data and without an error, it is still loading. */
+export type NameOptions = { data: string[] | undefined; isError: boolean }
 
 /** A menu of names, which can be any text: "=" tells them from the first option. */
 export function NameSelect({
@@ -23,7 +25,7 @@ export function NameSelect({
   label: string
   all: string
   value: string | null
-  options: UseQueryResult<string[]>
+  options: NameOptions
   /** Categories must be exact; tags have their own rule. */
   isSame?: (one: string, other: string) => boolean
   onOpenChange?: (isOpen: boolean) => void
