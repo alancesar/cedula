@@ -1,27 +1,44 @@
-import type { Analysis, NamedShare } from '@/lib/analysis-api'
+import type { Analysis, AnalysisOptions, NamedShare } from '@/lib/analysis-api'
 import { addMonths } from '@/lib/statement-text'
 import type { Group, Line } from '@/lib/transactions-api'
 import { filtered, summary } from './statement-fakes'
 
 // The API's analysis as far as the tests need.
 
+/** Six months, up to the newest one or, when it would not fit, the chosen one. */
+function chartMonths(store: Record<string, Group[]>, month: string): string[] {
+  const months = Object.keys(store).sort()
+  const newest = months[months.length - 1]
+  const last = month < addMonths(newest, -5) ? month : newest
+  return months.filter((each) => each >= addMonths(last, -5) && each <= last)
+}
+
+/** What the filters offer: whatever the chart's months have. */
+export function offered(store: Record<string, Group[]>, month: string | null): AnalysisOptions {
+  const newest = Object.keys(store).sort().at(-1)
+  if (newest === undefined) return { merchants: [], categories: [], tags: [] }
+  const groups = chartMonths(store, month ?? newest).flatMap((each) => store[each])
+  const lines = groups.flatMap((each) => [each, ...each.iofs])
+  const names = (all: (string | null)[]) =>
+    [...new Set(all)].filter((name) => name !== null).sort((one, other) => one.localeCompare(other))
+  return {
+    merchants: names(groups.map(({ merchant }) => merchant)),
+    categories: names(lines.map(({ category }) => category)),
+    tags: names(lines.flatMap(({ tags }) => tags)),
+  }
+}
+
 export function analyzed(
   store: Record<string, Group[]>,
   params: URLSearchParams,
   adjustmentsName = 'Ajustes',
 ): Analysis {
-  const months = Object.keys(store).sort()
   const month = params.get('month')!
   const totalOf = (each: string) => ({
     month: each,
     total_cents: filtered(store[each], params).total_cents,
   })
-  // Six months, up to the newest one or, when it would not fit, the chosen one.
-  const newest = months[months.length - 1]
-  const last = month < addMonths(newest, -5) ? month : newest
-  const totals = months
-    .filter((each) => each >= addMonths(last, -5) && each <= last)
-    .map(totalOf)
+  const totals = chartMonths(store, month).map(totalOf)
   const found = filtered(store[month], params)
   const total = found.total_cents
   const percentOf = (cents: number, whole: number) =>
@@ -63,7 +80,7 @@ export function analyzed(
     total_cents: total,
     matched_count: found.matched_count,
     payment_count: found.matched_count - matched.length,
-    is_first_statement: month === months[0],
+    is_first_statement: month === Object.keys(store).sort()[0],
     comparison: previous
       ? {
           ...previous,

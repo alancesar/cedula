@@ -24,7 +24,8 @@ from app.listing import (
     unknown_statement,
 )
 from app.models import ADJUSTMENTS_KEY, Category, Statement, Transaction
-from app.months import month_number, month_text
+from app.months import month_number, month_text, to_month
+from app.tags import tag_key
 from app.transactions import FiltersDep, InstallmentView
 
 WINDOW_MONTHS = 6
@@ -101,19 +102,46 @@ class Analysis(BaseModel):
     merchants: list[MerchantTotal]
 
 
+class FilterOptions(BaseModel):
+    """The names that appear in the months of the chart."""
+
+    merchants: list[str]
+    categories: list[str]
+    tags: list[str]
+
+
 @router.get("")
 def read_analysis(session: SessionDep, filters: FiltersDep) -> Analysis:
     with session.begin():
         return analyze(session, filters)
 
 
+@router.get("/filters")
+def read_filter_options(session: SessionDep, month: str | None = None) -> FilterOptions:
+    """Apart from the analysis, which refuses a filter that does not exist: the menus
+    are how the user gets out of it."""
+    with session.begin():
+        return filter_options(session, None if month is None else to_month(month))
+
+
+def filter_options(session: Session, month: date | None) -> FilterOptions:
+    """Whatever the other filters are. The caller owns the transaction."""
+    _, _, window = _months(session, month)
+    groups = matching_groups(session, Filters(), window)
+    lines = [line for group in groups for line in group.lines]
+    # As the filters match: the IOF by its purchase's merchant and its own category.
+    merchants = {group.main.merchant for group in groups} - {None}
+    categories = {line.category for line in lines} - {None}
+    return FilterOptions(
+        merchants=sorted(merchants, key=name_order),
+        categories=sorted(categories, key=name_order),
+        tags=sorted({tag for line in lines for tag in line.tags}, key=tag_key),
+    )
+
+
 def analyze(session: Session, filters: Filters) -> Analysis:
     """The month's analysis, or the newest one's. The caller owns the transaction."""
-    imported = list(session.scalars(select(Statement.month).order_by(Statement.month)))
-    chosen = filters.month or (imported[-1] if imported else None)
-    if chosen is not None and chosen not in imported:
-        raise unknown_statement()
-    window = _window(imported, chosen)
+    imported, chosen, window = _months(session, filters.month)
     previous = next((each for each in imported if _is_next(each, chosen)), None)
 
     # Also without statements, because it refuses filters that do not exist.
@@ -157,6 +185,17 @@ def analyze(session: Session, filters: Filters) -> Analysis:
         else None,
         merchants=_largest_merchants(groups),
     )
+
+
+def _months(
+    session: Session, asked: date | None
+) -> tuple[list[date], date | None, list[date]]:
+    """The imported months, the one to analyze and the ones in its chart."""
+    imported = list(session.scalars(select(Statement.month).order_by(Statement.month)))
+    chosen = asked or (imported[-1] if imported else None)
+    if chosen is not None and chosen not in imported:
+        raise unknown_statement()
+    return imported, chosen, _window(imported, chosen)
 
 
 def _window(imported: list[date], chosen: date | None) -> list[date]:

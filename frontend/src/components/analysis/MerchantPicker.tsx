@@ -1,10 +1,9 @@
 import { useState, type Ref } from 'react'
-import { useQuery } from '@tanstack/react-query'
+import type { UseQueryResult } from '@tanstack/react-query'
 import { ChevronDownIcon } from 'lucide-react'
 import { PickerContent, PickerTrigger, usePicker } from '@/components/Picker'
 import { CommandGroup, CommandItem } from '@/components/ui/command'
 import { Popover } from '@/components/ui/popover'
-import { merchantsQuery } from '@/lib/analysis-api'
 import { findNames } from '@/lib/fold'
 
 const all = 'Todos os estabelecimentos'
@@ -13,18 +12,16 @@ const all = 'Todos os estabelecimentos'
 export function MerchantPicker({
   ref,
   value,
+  options: { data: names = [], isError, isSuccess },
   onChange,
 }: {
   ref: Ref<HTMLButtonElement>
   value: string | null
+  options: UseQueryResult<string[]>
   onChange: (merchant: string | null) => void
 }) {
   const [text, setText] = useState('')
   const { popover } = usePicker(false, () => {}, () => setText(''))
-  const { data: names = [], isError, isSuccess } = useQuery({
-    ...merchantsQuery,
-    enabled: popover.open,
-  })
   const found = findNames(names, text)
 
   function choose(merchant: string | null) {
@@ -66,7 +63,7 @@ export function MerchantPicker({
               : isError
                 ? 'Não foi possível carregar a lista'
                 : isSuccess
-                  ? 'Nenhum estabelecimento nas faturas'
+                  ? 'Nenhum estabelecimento nestes meses'
                   : 'Carregando…'}
           </p>
         )}
