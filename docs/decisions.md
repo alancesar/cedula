@@ -16,7 +16,7 @@ decisions D1 to D4 are in [ROADMAP.md](../ROADMAP.md), and the business rules in
 | T08 | The rules that must not fail are database constraints: one statement per card and month, unique hash, consistent installments. | They hold whatever code writes to the database. |
 | T09 | The Ajustes category is identified by `system_key`, not by name. | It can be renamed (D2). The API must block its removal; the database does not. |
 | T10 | The app turns SQLite foreign keys on for every connection; migrations run with them off. | SQLite ignores them by default, and recreating a table with them on deletes the linked rows in cascade. |
-| T11 | The database is `backend/cedula.db`, or `CEDULA_DATABASE_URL`. | Simple for a local app. `git clean -fdx` deletes it. |
+| T11 | The database is `data/cedula.db`, or `CEDULA_DATABASE_URL`. The application creates `data/`, but no other folder. A copy that still has `backend/cedula.db` must move the file before running this version. | All private data is in one folder, which Git ignores. `git clean -fdx` deletes it. A mistake in the variable must not open a new, empty database. The application does not look for the old file. |
 | T12 | Servers listen only on 127.0.0.1. In `make dev`, Vite forwards `/api` to FastAPI; in `make run`, FastAPI also serves the built page (T89). | The data is private and there is no authentication. Either way there is a single origin and no CORS. |
 | T13 | oxlint instead of ESLint, `httpx2` instead of `httpx`, `cn` instead of `clsx` + `tailwind-merge`. | typescript-eslint did not accept TypeScript 7; the others are what Starlette and shadcn/ui now use. |
 | T14 | Skills and subagents live in `.agents/`, symlinked into `.claude/`. | One source for every agent tool. |

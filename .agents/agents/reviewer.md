@@ -36,7 +36,7 @@ real defects, not style: linters own style.
 
 - Do not change the repository: no edits, staging, commits or pushes. Mutate code
   only in a clone inside a fresh `mktemp -d` directory.
-- Never open or search for `.ofx` files, and never use `backend/cedula.db`. Set
+- Never open or search for `.ofx` files, and never use `data/cedula.db`. Set
   `CEDULA_DATABASE_URL` to a temporary file when running the app.
 - Stop only the processes you started.
 - Verify each finding before reporting it, and drop what does not hold. Report at

@@ -27,7 +27,7 @@ dev:
 	echo "Um dos servidores parou; encerrando o outro." >&2; \
 	exit 1
 
-# Creates or updates the database: backend/cedula.db, or CEDULA_DATABASE_URL.
+# Creates or updates the database: data/cedula.db, or CEDULA_DATABASE_URL.
 migrate:
 	cd backend && uv run --locked alembic upgrade head
 
