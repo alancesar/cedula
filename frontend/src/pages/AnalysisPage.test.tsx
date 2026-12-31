@@ -4,6 +4,7 @@ import { StrictMode } from 'react'
 import { createMemoryRouter, RouterProvider } from 'react-router'
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import type { Analysis } from '@/lib/analysis-api'
+import { handOver } from '@/lib/file-handover'
 import { createQueryClient } from '@/lib/query-client'
 import type { Group } from '@/lib/transactions-api'
 import { routes } from '@/routes'
@@ -111,7 +112,7 @@ afterEach(() => {
 
 const settle = (ms = 0) => act(async () => void (await vi.advanceTimersByTimeAsync(ms)))
 
-async function open(...entries: string[]) {
+async function open(...entries: (string | { pathname: string; state: unknown })[]) {
   const router = createMemoryRouter(routes, { initialEntries: entries.length ? entries : ['/'] })
   render(
     <StrictMode>
@@ -230,6 +231,17 @@ describe('com dados', () => {
     ])
     expect(texts('Para onde foi')[2]).toBe('Vestuário, −2% do total, R$ −7,00')
     expect(bars('Para onde foi')[2]).toBe('var(--color-chart-muted)')
+  })
+
+  test('"Sem categoria" abaixo de zero também fica com a barra cinza', async () => {
+    store['2027-03'].push(group(line('Loja Prisma', -20000, { category: null })))
+    await open()
+
+    const index = texts('Para onde foi').findIndex((text) => text.startsWith('Sem categoria'))
+    expect(texts('Para onde foi')[index]).toContain('R$ −30,01')
+    expect(bars('Para onde foi')[index]).toBe('var(--color-chart-muted)')
+    // It is still something to do.
+    expect(within(items('Para onde foi')[index]).getByText('Sem categoria').className).toContain('text-destructive')
   })
 
   test('sem pendência nem ajuste, essas linhas e o convite não aparecem', async () => {
@@ -492,6 +504,17 @@ describe('"Categorizar"', () => {
   })
 })
 
+test('enquanto outra resposta carrega, "Categorizar" segue os números na tela', async () => {
+  const { router } = await open('/?estabelecimento=Quitanda+da+Vila&tag=feira')
+  isHeld = true
+  await act(async () => router.navigate('/?mes=2027-02&estabelecimento=Oficina+Trilho&tag=curso'))
+  await settle()
+  expect(pending()).toBe('1 lançamento sem categoria, somando R$ 19,99')
+  expect(screen.getByRole('link', { name: 'Categorizar' }).getAttribute('href')).toBe(
+    '/extrato?mes=2027-03&estabelecimento=Quitanda+da+Vila&tag=feira&sem-categoria=1',
+  )
+})
+
 describe('erros e atualização', () => {
   test.each<[string, Reply, string]>([
     ['fora do ar', 'down', 'Não foi possível falar com o aplicativo'],
@@ -517,17 +540,47 @@ describe('erros e atualização', () => {
     expect(total()).toBe('R$ 290,09')
   })
 
-  test('se uma fatura é importada entre as duas respostas, lê as duas de novo', async () => {
-    store = { '2027-03': marchGroups() }
-    // With filters too: the months must agree, and not the totals.
-    await open('/?mes=2027-03&tag=feira')
-    expect(screen.getByText('Compare a partir da segunda fatura')).toBeTruthy()
+  // Each case is seen by one check only: the others hold before and after.
+  const extra = () => group(line('Loja Prisma', 1000, { category: 'Vestuário' }))
+  test.each<[string, string, () => Record<string, Group[]>, () => Record<string, Group[]>, () => void]>([
+    [
+      'um mês do gráfico',
+      '/?mes=2027-03&tag=feira',
+      () => ({ '2027-02': february(), '2027-03': marchGroups() }),
+      () => ({ '2027-02': february(), '2027-03': marchGroups(), '2027-04': [extra()] }),
+      () => expect(texts('Mês a mês')[2]).toBe('abril de 2027, R$ 0,00'),
+    ],
+    [
+      // In September's window, which starts in the chosen month.
+      'o mês anterior, fora do gráfico',
+      '/?mes=2027-04&tag=feira',
+      () => ({ '2027-01': [], '2027-04': marchGroups(), '2027-09': [] }),
+      () => ({ '2027-01': [], '2027-03': february(), '2027-04': marchGroups(), '2027-09': [] }),
+      () => expect(spoken(note())).toContain('R$ 28,29 a mais que em março'),
+    ],
+    [
+      'uma fatura mais antiga, fora do gráfico',
+      '/?mes=2027-04&tag=feira',
+      () => ({ '2027-04': marchGroups(), '2027-09': [] }),
+      () => ({ '2027-01': [], '2027-04': marchGroups(), '2027-09': [] }),
+      () => expect(spoken(note())).toContain('Falta a fatura de março de 2027 para comparar'),
+    ],
+    [
+      'a mesma fatura, com outro arquivo',
+      '/?mes=2027-03&tag=feira',
+      () => ({ '2027-02': february(), '2027-03': marchGroups() }),
+      () => ({ '2027-02': february(), '2027-03': [...marchGroups(), extra()] }),
+      () => expect(spoken(note())).toContain('Nº 2027 03 008'),
+    ],
+  ])('importar %s entre as duas respostas: lê as duas de novo', async (_name, path, before, after, check) => {
+    store = before()
+    await open(path)
     let isOld = true
     override = (path) => {
       if (path !== '/api/statements' || !isOld) return undefined
       isOld = false
-      const old = [summary('2027-03', store['2027-03'])]
-      store['2027-02'] = february()
+      const old = Object.keys(store).sort().reverse().map((month) => summary(month, store[month]))
+      store = after()
       return { body: old }
     }
     requests = []
@@ -535,8 +588,7 @@ describe('erros e atualização', () => {
     expect(requests.map(({ path }) => path).filter((path) => /statements|analysis/.test(path))).toEqual([
       '/api/statements', '/api/analysis', '/api/statements', '/api/analysis',
     ])
-    expect(texts('Mês a mês')[0]).toBe('fevereiro de 2027, R$ 44,00')
-    expect(screen.queryByText('Compare a partir da segunda fatura')).toBeNull()
+    check()
   })
 
   test('se as respostas nunca concordam, não mostra nenhuma', async () => {
@@ -645,6 +697,17 @@ describe('nenhuma fatura', () => {
     expect(screen.queryByText('marco.ofx')).toBeNull()
     expect(button('Importar fatura')).toBeTruthy()
     expect(posts()).toEqual(['/api/statements/preview', '/api/statements/preview'])
+  })
+
+  test.each([
+    ['uma visita comum', null],
+    ['uma entrada com outra chave', { handover: 'outra' }],
+  ])('um arquivo que nunca chegou ao Upload não abre em %s', async (_name, state) => {
+    handOver(ofx('abandonado.ofx'))
+    await open({ pathname: '/enviar-fatura', state })
+    await settle(20)
+    expect(screen.getByText('Nenhum arquivo escolhido')).toBeTruthy()
+    expect(posts()).toEqual([])
   })
 
   test('cancelar no Upload esvazia a tela, e o arquivo não volta', async () => {

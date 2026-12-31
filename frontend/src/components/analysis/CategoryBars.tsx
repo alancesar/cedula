@@ -16,11 +16,10 @@ export function CategoryBars({
   labelledBy: string
 }) {
   const rows = [
-    // Below zero it is money back, like Ajustes, and its bar must not read as spending.
     ...categories.map((each) => ({
       ...each,
       key: `=${each.name}`,
-      tone: each.total_cents < 0 ? ('muted' as const) : ('default' as const),
+      tone: 'default' as const,
     })),
     ...(uncategorized.transaction_count > 0
       ? [
@@ -49,6 +48,7 @@ export function CategoryBars({
             <p
               className={cn(
                 'py-1 pr-3 font-medium wrap-anywhere',
+                // Whatever its total, it is still something to do.
                 tone === 'destructive' && 'text-destructive',
               )}
             >
@@ -65,7 +65,8 @@ export function CategoryBars({
                 length="fluid"
                 thickness={20}
                 direction="row"
-                tone={tone}
+                // Below zero it is money back, like Ajustes: it must not read as spending.
+                tone={total_cents < 0 ? 'muted' : tone}
               />
             </div>
             <p aria-hidden="true" className="text-right whitespace-nowrap text-muted-foreground">

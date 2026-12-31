@@ -3,7 +3,7 @@ import { addMonths } from '@/lib/statement-text'
 import type { Group, Line } from '@/lib/transactions-api'
 import { filtered, summary } from './statement-fakes'
 
-// The API's analysis as far as the tests need: every month is in the window.
+// The API's analysis as far as the tests need.
 
 export function analyzed(
   store: Record<string, Group[]>,
@@ -12,10 +12,16 @@ export function analyzed(
 ): Analysis {
   const months = Object.keys(store).sort()
   const month = params.get('month')!
-  const totals = months.map((each) => ({
+  const totalOf = (each: string) => ({
     month: each,
     total_cents: filtered(store[each], params).total_cents,
-  }))
+  })
+  // Six months, up to the newest one or, when it would not fit, the chosen one.
+  const newest = months[months.length - 1]
+  const last = month < addMonths(newest, -5) ? month : newest
+  const totals = months
+    .filter((each) => each >= addMonths(last, -5) && each <= last)
+    .map(totalOf)
   const found = filtered(store[month], params)
   const total = found.total_cents
   const percentOf = (cents: number, whole: number) =>
@@ -33,7 +39,8 @@ export function analyzed(
     .map((name) => ({ name, ...share(matched.filter(({ category }) => category === name)) }))
     .sort((one, other) => other.total_cents - one.total_cents)
   const pending = matched.filter(({ category }) => category === null)
-  const previous = totals.find((each) => each.month === addMonths(month, -1))
+  const before = addMonths(month, -1)
+  const previous = store[before] && totalOf(before)
   const difference = previous ? total - previous.total_cents : 0
   const merchants = [...new Set(found.transactions.map(({ merchant }) => merchant))]
     .filter((name) => name !== null)
