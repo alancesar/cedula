@@ -10,8 +10,11 @@ type EngravedBarProps = {
   cents: number
   /** The largest absolute amount in the chart: it gets the whole length. */
   maxCents: number
-  /** Length of the longest bar, in px. */
-  length: number
+  /**
+   * Length of the longest bar: in px or, only for a row, as wide as its container.
+   * The stripes keep their size in both.
+   */
+  length: number | 'fluid'
   thickness: number
   /** A row grows to the right; a column, upwards. */
   direction: 'row' | 'column'
@@ -34,9 +37,33 @@ export function EngravedBar({
   if (cents === 0) return null
 
   const share = maxCents > 0 ? Math.min(1, Math.abs(cents) / maxCents) : 1
-  const size = Math.max(stripe, Math.round(share * length))
   const middle = thickness / 2
   const isRow = direction === 'row'
+
+  if (length === 'fluid') {
+    return (
+      <svg
+        aria-hidden="true"
+        focusable="false"
+        width={`${share * 100}%`}
+        height={thickness}
+        style={{ minWidth: stripe }}
+        className="shrink-0"
+      >
+        <line
+          x1="0"
+          y1={middle}
+          x2="100%"
+          y2={middle}
+          stroke={colors[tone]}
+          strokeWidth={thickness}
+          strokeDasharray={`${stripe} 1.5`}
+        />
+      </svg>
+    )
+  }
+
+  const size = Math.max(stripe, Math.round(share * length))
   const [width, height] = isRow ? [size, thickness] : [thickness, size]
 
   return (

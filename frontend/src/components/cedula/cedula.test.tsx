@@ -274,6 +274,22 @@ describe('barra gravada', () => {
     expect(size(500, -100)).toEqual([380, 20])
   })
 
+  test('fluida, tem a proporção do espaço e as mesmas listras', () => {
+    const fluid = (cents: number) => {
+      const { container } = render(
+        <EngravedBar cents={cents} maxCents={400} length="fluid" thickness={20} direction="row" />,
+      )
+      return container.querySelector('svg')
+    }
+    expect(fluid(100)!.getAttribute('width')).toBe('25%')
+    // Without a viewBox, nothing stretches the stripes.
+    expect(fluid(100)!.hasAttribute('viewBox')).toBe(false)
+    expect(fluid(100)!.querySelector('line')!.getAttribute('stroke-dasharray')).toBe('2.5 1.5')
+    expect(fluid(-900)!.getAttribute('width')).toBe('100%')
+    expect(fluid(1)!.style.minWidth).toBe('2.5px')
+    expect(fluid(0)).toBeNull()
+  })
+
   test('é decorativa: o valor fica no texto ao lado', () => {
     const { container } = render(
       <EngravedBar cents={1} maxCents={1} length={380} thickness={20} direction="row" />,

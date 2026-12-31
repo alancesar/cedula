@@ -6,7 +6,7 @@ import {
   previewStatement,
   type StatementPreview,
 } from '@/lib/statements-api'
-import type { DroppedFiles } from '@/lib/use-file-drop'
+import { singleFile, type DroppedFiles } from '@/lib/use-file-drop'
 
 /** Same limit and text as the API, which would only refuse after the upload. */
 const maxFileBytes = 5 * 1024 * 1024
@@ -87,11 +87,12 @@ export function useStatementUpload() {
     void check({ selection: { name: file.name, content }, month: null, lostImport: null }, null)
   }
 
-  function dropFiles({ files, hasFolder }: DroppedFiles) {
+  function dropFiles(files: DroppedFiles) {
     if (latest.current.phase === 'importing') return
-    if (files.length > 1) return setFileProblem('Solte um arquivo por vez.')
-    if (hasFolder) return setFileProblem('Isso é uma pasta. Solte o arquivo OFX.')
-    if (files.length === 1) void selectFile(files[0])
+    const dropped = singleFile(files)
+    if (dropped === null) return
+    if ('problem' in dropped) return setFileProblem(dropped.problem)
+    void selectFile(dropped.file)
   }
 
   /** Asks for a preview. Only the answer to the last question is used. */

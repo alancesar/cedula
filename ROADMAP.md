@@ -1,6 +1,6 @@
 # Roadmap da V1
 
-Atualizado em 30/12/2026. Estado: desenho das telas pronto, esqueleto do projeto, modelo do banco, leitura do OFX, interpretação dos lançamentos, importação pela API, estrutura visual das páginas, componentes da Cédula, tela de Upload, API de lançamentos, tela do Extrato, com consulta e categorização, tela de Categorias e cálculo da análise pela API prontos (itens 1 a 13).
+Atualizado em 31/12/2026. Estado: desenho das telas pronto, esqueleto do projeto, modelo do banco, leitura do OFX, interpretação dos lançamentos, importação pela API, estrutura visual das páginas, componentes da Cédula, tela de Upload, API de lançamentos, tela do Extrato, com consulta e categorização, tela de Categorias, cálculo da análise pela API e tela de Análise prontos (itens 1 a 14).
 
 ## Como usar este arquivo
 
@@ -160,7 +160,7 @@ São decorativos: `aria-hidden` no SVG, e o total continua como texto de verdade
   - Total do mês, diferença para o mês anterior, distribuição por categoria, evolução mensal, média e maiores estabelecimentos, com os mesmos filtros do Extrato.
   - Pronto quando: a soma das categorias, com "sem categoria" e Ajustes, é igual ao total do mês em todos os testes.
 
-- [ ] **14. Fazer a tela de Análise e seus estados** (Blocked by: 7, 13)
+- [x] **14. Fazer a tela de Análise e seus estados** (Blocked by: 7, 13)
   - As três pranchetas `1 Análise`. As colunas partem do zero, e Ajustes aparece em cinza, com valor negativo.
   - "Categorizar" abre o Extrato já filtrado. O arquivo solto na tela vazia segue para o Upload.
   - Pronto quando: os três estados conferem com o Paper e os filtros mudam todos os números juntos.
