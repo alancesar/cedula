@@ -1,6 +1,6 @@
 import re
 from collections import Counter, defaultdict
-from collections.abc import Iterator, Sequence
+from collections.abc import Iterable, Iterator, Sequence
 from dataclasses import dataclass
 
 from app.models import TransactionType
@@ -42,6 +42,37 @@ class InterpretedTransaction:
     # Position, in the same result, of the purchase that this IOF, or IOF refund,
     # came from. The FITID cannot be used because it is not unique.
     iof_source: int | None
+
+
+@dataclass(frozen=True, slots=True)
+class Charge[T]:
+    """A purchase above zero, one of those with the same card and FITID."""
+
+    # How the caller knows it.
+    key: T
+    merchant: str | int
+    installment: Installment | None
+
+
+def first_charge[T](charges: Iterable[Charge[T]]) -> Charge[T] | None:
+    """The one that stands for the purchase, if all of them are a single purchase.
+
+    It is the only one, or the lowest of a purchase's installments. The import and
+    the edits both use this rule, so that they cannot disagree.
+    """
+    by_number: dict[int, Charge[T]] = {}
+    purchases = set()
+    total = 0
+    for charge in charges:
+        total += 1
+        number, count = 0, 0
+        if charge.installment is not None:
+            number, count = charge.installment.number, charge.installment.count
+        by_number[number] = charge
+        purchases.add((charge.merchant, count))
+    if len(purchases) != 1 or len(by_number) != total:
+        return None
+    return by_number[min(by_number)]
 
 
 def interpret_transactions(

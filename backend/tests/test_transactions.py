@@ -542,6 +542,164 @@ def test_removing_a_category_clears_the_memory(client, engine):
     assert set(categories(client).values()) == {None}
 
 
+# Refunds and discounts follow their purchase
+
+
+REFUND = buy("Estorno de Loja", "4.00", "shop")
+
+
+def shop(memo: str = "Loja", amount: str = "-10.00") -> str:
+    return buy(memo, amount, "shop")
+
+
+def test_a_refund_follows_its_purchase(client, engine):
+    import_file(client, make_ofx(shop(), REFUND))
+    import_file(client, january(REFUND), JANUARY)
+    chosen = refs(client, "Loja")
+
+    for category in ("Pets", "Mercado", None):
+        # In both statements.
+        assert set_category(client, chosen, category)["changed_count"] == 3
+        for month in (DECEMBER, JANUARY):
+            assert categories(client, month=month)["Estorno de Loja"] == category
+    # Only the purchase's merchant is remembered.
+    set_category(client, chosen, "Pets")
+    assert remembered(engine) == {"Loja": "Pets", "Estorno de Loja": None}
+
+
+def test_a_refund_with_its_own_category_does_not_follow(client):
+    import_file(client, make_ofx(shop(), REFUND))
+    [purchase, refund] = refs(client, "Loja", "Estorno de Loja")
+    set_category(client, [purchase], "Pets")
+
+    assert set_category(client, [refund], "Outros")["changed_count"] == 1
+    assert categories(client) == {"Loja": "Pets", "Estorno de Loja": "Outros"}
+
+    for category in ("Mercado", None):
+        assert set_category(client, [purchase], category)["changed_count"] == 1
+        assert categories(client) == {"Loja": category, "Estorno de Loja": "Outros"}
+
+
+@pytest.mark.parametrize("own", [None, "Outros"])
+def test_a_purchase_and_its_refund_edited_together(client, engine, own):
+    import_file(client, make_ofx(shop(), REFUND))
+    [purchase, refund] = refs(client, "Loja", "Estorno de Loja")
+    set_category(client, [refund], own)
+
+    result = set_category(client, [refund, purchase], "Pets")
+
+    assert result["changed_count"] == 2
+    assert set(categories(client).values()) == {"Pets"}
+    assert remembered(engine) == {"Loja": "Pets", "Estorno de Loja": "Pets"}
+
+
+def test_a_refund_that_followed_is_not_an_older_one(client):
+    # With the name of the merchant, unlike the others.
+    import_file(client, make_ofx(shop(), shop("Loja", "4.00"), buy("Loja")))
+    everything = lines(client)
+    [purchase] = [x["ref"] for x in everything if x["amount_cents"] == 1000][:1]
+    [other] = [x["ref"] for x in everything if x["amount_cents"] == 1000][1:]
+
+    assert set_category(client, [purchase], "Pets") == {
+        "changed_count": 2,
+        "older": {"uncategorized": [other], "other_category": []},
+    }
+
+
+def test_a_discount_follows_the_lowest_installment_only(client):
+    second, third = shop("Loja - Parcela 2/3"), shop("Loja - Parcela 3/3", "-9.98")
+    import_file(client, make_ofx(third, REFUND, second))
+    [low, high] = refs(client, "Loja - Parcela 2/3", "Loja - Parcela 3/3")
+
+    set_category(client, [high], "Pets")
+    assert categories(client)["Estorno de Loja"] is None
+    assert set_category(client, [high, low], "Mercado")["changed_count"] == 3
+    assert set(categories(client).values()) == {"Mercado"}
+    # The refund has the category of the one edited, but follows the other.
+    assert set_category(client, [high], "Pets")["changed_count"] == 1
+    assert categories(client)["Estorno de Loja"] == "Mercado"
+
+
+@pytest.mark.parametrize(
+    "others",
+    [
+        [shop()],
+        [shop("Outra")],
+        [shop("Loja - Parcela 1/3")],
+    ],
+    ids=["equal", "merchants", "plain and installment"],
+)
+def test_a_refund_of_an_ambiguous_purchase_follows_none(client, others):
+    import_file(client, make_ofx(shop(), *others, REFUND))
+
+    set_category(client, refs(client, "Loja"), "Pets")
+
+    assert categories(client)["Estorno de Loja"] is None
+
+
+def test_a_refund_without_a_category_takes_the_purchases_next_one(client):
+    import_file(client, make_ofx(shop(), REFUND))
+    [purchase, refund] = refs(client, "Loja", "Estorno de Loja")
+    set_category(client, [purchase], "Pets")
+    set_category(client, [refund], None)
+
+    assert set_category(client, [purchase], "Mercado")["changed_count"] == 2
+    assert set(categories(client).values()) == {"Mercado"}
+
+
+def test_a_refund_does_not_follow_the_purchase_of_another_card(client, engine):
+    import_file(client, make_ofx(shop()))
+    import_file(client, january(REFUND), JANUARY)
+    run(engine, "INSERT INTO cards (id, name) VALUES (99, 'Outro cartão')")
+    run(engine, "UPDATE statements SET card_id = 99 WHERE month = '2027-01-01'")
+
+    set_category(client, refs(client, "Loja"), "Pets")
+
+    assert categories(client, month=JANUARY) == {"Estorno de Loja": None}
+
+
+def test_a_refund_of_installments_of_two_merchants_follows_none(client):
+    first, second = shop("Loja - Parcela 1/3"), shop("Outra - Parcela 2/3")
+    import_file(client, make_ofx(first, second, REFUND))
+
+    result = set_category(client, refs(client, "Loja - Parcela 1/3"), "Pets")
+
+    assert result["changed_count"] == 1
+    assert categories(client)["Estorno de Loja"] is None
+
+
+def test_a_later_installment_is_asked_about_instead_of_following(client):
+    first, second = shop("Loja - Parcela 1/3"), shop("Loja - Parcela 2/3")
+    import_file(client, make_ofx(first, second))
+    [low, high] = refs(client, "Loja - Parcela 1/3", "Loja - Parcela 2/3")
+
+    assert set_category(client, [low], "Pets") == {
+        "changed_count": 1,
+        "older": {"uncategorized": [high], "other_category": []},
+    }
+    assert categories(client)["Loja - Parcela 2/3"] is None
+
+
+def test_a_refund_does_not_follow_a_later_purchase(client):
+    import_file(client, make_ofx(REFUND))
+    import_file(client, january(shop()), JANUARY)
+
+    set_category(client, refs(client, "Loja"), "Pets")
+
+    assert categories(client, month=DECEMBER) == {"Estorno de Loja": None}
+
+
+def test_a_refund_follows_a_purchase_imported_after_it(client):
+    """The import changes nothing already stored; the next edit does."""
+    import_file(client, january(REFUND), JANUARY)
+    import_file(client, make_ofx(shop()))
+    assert categories(client, month=JANUARY) == {"Estorno de Loja": None}
+
+    set_category(client, refs(client, "Loja"), "Pets")
+
+    assert categories(client, month=JANUARY) == {"Estorno de Loja": "Pets"}
+
+
 # Older transactions
 
 
