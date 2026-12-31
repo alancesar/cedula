@@ -1,6 +1,6 @@
 # Roadmap da V1
 
-Atualizado em 30/12/2026. Estado: desenho das telas pronto, esqueleto do projeto, modelo do banco, leitura do OFX, interpretação dos lançamentos, importação pela API, estrutura visual das páginas, componentes da Cédula, tela de Upload, API de lançamentos, tela do Extrato, com consulta e categorização, e tela de Categorias prontos (itens 1 a 12).
+Atualizado em 30/12/2026. Estado: desenho das telas pronto, esqueleto do projeto, modelo do banco, leitura do OFX, interpretação dos lançamentos, importação pela API, estrutura visual das páginas, componentes da Cédula, tela de Upload, API de lançamentos, tela do Extrato, com consulta e categorização, tela de Categorias e cálculo da análise pela API prontos (itens 1 a 13).
 
 ## Como usar este arquivo
 
@@ -156,7 +156,7 @@ São decorativos: `aria-hidden` no SVG, e o total continua como texto de verdade
 
 ## Fase 5: Análise
 
-- [ ] **13. Calcular a análise pela API** (Blocked by: 9)
+- [x] **13. Calcular a análise pela API** (Blocked by: 9)
   - Total do mês, diferença para o mês anterior, distribuição por categoria, evolução mensal, média e maiores estabelecimentos, com os mesmos filtros do Extrato.
   - Pronto quando: a soma das categorias, com "sem categoria" e Ajustes, é igual ao total do mês em todos os testes.
 

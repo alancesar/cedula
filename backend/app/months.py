@@ -12,5 +12,10 @@ def to_month(text: str | None) -> date:
         ) from None
 
 
+def month_number(day: date) -> int:
+    """Consecutive months have consecutive numbers."""
+    return day.year * 12 + day.month
+
+
 def month_text(month: date) -> str:
     return month.isoformat()[:7]

@@ -1,7 +1,7 @@
 from datetime import date
 from typing import Annotated, Self
 
-from fastapi import APIRouter
+from fastapi import APIRouter, Depends
 from pydantic import (
     AfterValidator,
     BaseModel,
@@ -19,6 +19,7 @@ from app.listing import (
     Line,
     list_transactions,
     matched_counts,
+    merchant_names,
 )
 from app.models import TransactionType
 from app.months import month_text, to_month
@@ -108,6 +109,34 @@ class TagsResult(BaseModel):
     changed_count: int
 
 
+def read_filters(
+    month: str | None = None,
+    search: str | None = None,
+    merchant: str | None = None,
+    category: str | None = None,
+    tag: str | None = None,
+    uncategorized: bool = False,
+) -> Filters:
+    return Filters(
+        month=None if month is None else to_month(month),
+        search=search,
+        merchant=merchant,
+        category=category,
+        tag=tag,
+        uncategorized=uncategorized,
+    )
+
+
+# The Extrato and the analysis take the same filters.
+FiltersDep = Annotated[Filters, Depends(read_filters)]
+
+
+@router.get("/merchants")
+def read_merchants(session: SessionDep) -> list[Named]:
+    with session.begin():
+        return [Named(name=name) for name in merchant_names(session)]
+
+
 @router.get("/tags")
 def read_tags(session: SessionDep) -> list[Named]:
     with session.begin():
@@ -115,21 +144,7 @@ def read_tags(session: SessionDep) -> list[Named]:
 
 
 @router.get("/transactions")
-def read_transactions(
-    session: SessionDep,
-    month: str | None = None,
-    search: str | None = None,
-    category: str | None = None,
-    tag: str | None = None,
-    uncategorized: bool = False,
-) -> TransactionList:
-    filters = Filters(
-        month=None if month is None else to_month(month),
-        search=search,
-        category=category,
-        tag=tag,
-        uncategorized=uncategorized,
-    )
+def read_transactions(session: SessionDep, filters: FiltersDep) -> TransactionList:
     with session.begin():
         groups = list_transactions(session, filters)
     counts = matched_counts(groups)
