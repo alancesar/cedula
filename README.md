@@ -1,8 +1,20 @@
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/brand/icon.svg">
+  <img src="docs/brand/icon-light.svg" alt="" width="96" height="96">
+</picture>
+
 # Cédula
 
 Aplicação local que mostra para onde foi o dinheiro do cartão de crédito. Todo
 mês você envia a fatura fechada do Nubank, em OFX, categoriza os lançamentos e vê
 a análise. Tudo roda e fica guardado no seu computador: não há conta nem senha.
+
+![Tela de Análise: o total do mês desenhado como uma cédula, os gastos por categoria, a evolução mês a mês e os maiores estabelecimentos](docs/brand/analise.png)
+
+![Tela do Extrato: os lançamentos da fatura, com categoria e tags](docs/brand/extrato.png)
+
+As imagens usam dados inventados. Este é um projeto independente, sem vínculo com
+o Nubank.
 
 ## Requisitos
 
@@ -18,7 +30,7 @@ automática do projeto roda no Ubuntu. O Windows não foi testado.
 Precisa de internet, para baixar as dependências.
 
 ```sh
-git clone <endereço do repositório> cedula
+git clone https://github.com/alancesar/cedula.git
 cd cedula
 make install
 ```
