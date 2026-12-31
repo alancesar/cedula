@@ -71,6 +71,7 @@ The user merges every pull request.
 | `RESUMO.md` | The specification. It changes only with the user's approval |
 | `ROADMAP.md` | Order of work, acceptance criteria, design tokens, decisions D1 to D4 |
 | `docs/decisions.md` | Technical decisions and why. Read before structural changes |
+| `docs/brand/` | Icon, light and dark, social preview and the README's screenshots, always with invented data. The page's own is `frontend/public/favicon.svg` |
 | `backend/app/ofx.py` | Reads the OFX file into raw transactions |
 | `backend/app/interpretation.py` | Type, merchant, installment and IOF links |
 | `backend/app/importing.py` | Imports and replaces statements |
