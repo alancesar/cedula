@@ -31,3 +31,31 @@ jobs:
           cache-dependency-path: frontend/package-lock.json
       - run: make install
       - run: make check
+      # The recipe itself: build, migration, server and a clean end.
+      - name: make run
+        timeout-minutes: 3
+        env:
+          CEDULA_DATABASE_URL: sqlite:///${{ runner.temp }}/make-run.db
+        run: |
+          log="$RUNNER_TEMP/make-run.log"
+          setsid make run > "$log" 2>&1 &
+          group=$!
+          finish() {
+            status=$?
+            trap - EXIT
+            kill -TERM -- "-$group" 2>/dev/null || true
+            for _ in $(seq 20); do kill -0 -- "-$group" 2>/dev/null || break; sleep 0.5; done
+            if kill -KILL -- "-$group" 2>/dev/null; then echo "The server did not stop."; status=1; fi
+            if curl -s -o /dev/null http://127.0.0.1:8000/; then echo "The port is still open."; status=1; fi
+            if [ "$status" -ne 0 ]; then cat "$log"; fi
+            exit "$status"
+          }
+          trap finish EXIT
+          for _ in $(seq 120); do
+            if grep -q "Cédula pronta em" "$log"; then break; fi
+            kill -0 "$group" 2>/dev/null || exit 1
+            sleep 0.5
+          done
+          curl -fsS http://127.0.0.1:8000/api/health | grep -F '"ok"'
+          curl -fsS http://127.0.0.1:8000/api/categories -o /dev/null
+          curl -fsS -H "Accept: text/html" http://127.0.0.1:8000/extrato | grep -F '<div id="root">'

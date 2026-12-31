@@ -16,17 +16,28 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     app.state.engine.dispose()
 
 
-app = FastAPI(title="Cédula", lifespan=lifespan)
-# A website whose name resolves to this computer (DNS rebinding) would count as
-# the same origin, but it still sends its own name here.
-app.add_middleware(TrustedHostMiddleware, allowed_hosts=["127.0.0.1", "localhost"])
-add_error_handlers(app)
-app.include_router(statements.router)
-app.include_router(transactions.router)
-app.include_router(categories.router)
-app.include_router(analysis.router)
+def create_app(*, with_docs: bool = True) -> FastAPI:
+    app = FastAPI(
+        title="Cédula",
+        lifespan=lifespan,
+        # Without this address, FastAPI does not serve /docs and /redoc either.
+        openapi_url="/openapi.json" if with_docs else None,
+    )
+    # A website whose name resolves to this computer (DNS rebinding) would count as
+    # the same origin, but it still sends its own name here.
+    app.add_middleware(TrustedHostMiddleware, allowed_hosts=["127.0.0.1", "localhost"])
+    add_error_handlers(app)
+    app.include_router(statements.router)
+    app.include_router(transactions.router)
+    app.include_router(categories.router)
+    app.include_router(analysis.router)
+
+    @app.get("/api/health")
+    def read_health() -> dict[str, str]:
+        return {"status": "ok"}
+
+    return app
 
 
-@app.get("/api/health")
-def read_health() -> dict[str, str]:
-    return {"status": "ok"}
+# For development and tests: only the API. `app.serve` adds the built page.
+app = create_app()

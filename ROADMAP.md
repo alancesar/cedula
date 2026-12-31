@@ -1,6 +1,6 @@
 # Roadmap da V1
 
-Atualizado em 31/12/2026. Estado: desenho das telas pronto, esqueleto do projeto, modelo do banco, leitura do OFX, interpretação dos lançamentos, importação pela API, estrutura visual das páginas, componentes da Cédula, tela de Upload, API de lançamentos, tela do Extrato, com consulta e categorização, tela de Categorias, cálculo da análise pela API e tela de Análise prontos (itens 1 a 14).
+Atualizado em 31/12/2026. Estado: desenho das telas pronto, esqueleto do projeto, modelo do banco, leitura do OFX, interpretação dos lançamentos, importação pela API, estrutura visual das páginas, componentes da Cédula, tela de Upload, API de lançamentos, tela do Extrato, com consulta e categorização, tela de Categorias, cálculo da análise pela API, tela de Análise e execução com um comando prontos (itens 1 a 15).
 
 ## Como usar este arquivo
 
@@ -167,7 +167,7 @@ São decorativos: `aria-hidden` no SVG, e o total continua como texto de verdade
 
 ## Fase 6: fechar a V1
 
-- [ ] **15. Rodar tudo com um comando** (Blocked by: 8, 11, 12, 14)
+- [x] **15. Rodar tudo com um comando** (Blocked by: 8, 11, 12, 14)
   - `make run` compila o front, aplica as migrações e sobe o FastAPI servindo os dois, só em `127.0.0.1`. Escrever o `README.md`.
   - Pronto quando: funciona a partir de um clone limpo, seguindo só o README.
 
