@@ -35,6 +35,8 @@ export type TransactionList = {
   transactions: Group[]
 }
 
+export type UnknownFilter = 'merchant' | 'category' | 'tag'
+
 export type StatementView = {
   /** Newest first. */
   statements: ListedStatement[]
@@ -42,12 +44,14 @@ export type StatementView = {
   statement: ListedStatement | null
   /** Null without a statement, or when a filter names what does not exist. */
   list: TransactionList | null
-  unknownFilter: 'category' | 'tag' | null
+  unknownFilter: UnknownFilter | null
   /** Whether filters were asked for, so that `list` is not the whole statement. */
   isFiltered: boolean
 }
 
-const unknownFilters: Record<string, 'category' | 'tag'> = {
+/** By the API's code. */
+export const unknownFilters: Record<string, UnknownFilter> = {
+  unknown_merchant: 'merchant',
   unknown_category: 'category',
   unknown_tag: 'tag',
   invalid_tag: 'tag',
@@ -86,6 +90,7 @@ async function fetchStatementView(
 
     const query = new URLSearchParams({ month: statement.month })
     if (filters.search !== null) query.set('search', filters.search)
+    if (filters.merchant !== null) query.set('merchant', filters.merchant)
     if (filters.category !== null) query.set('category', filters.category)
     if (filters.tag !== null) query.set('tag', filters.tag)
     if (filters.uncategorized) query.set('uncategorized', 'true')

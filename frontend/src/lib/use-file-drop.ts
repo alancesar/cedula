@@ -2,6 +2,16 @@ import { useEffect, useEffectEvent, useState } from 'react'
 
 export type DroppedFiles = { files: File[]; hasFolder: boolean }
 
+/** The file dropped, or why there is not exactly one. Null when nothing came. */
+export function singleFile({
+  files,
+  hasFolder,
+}: DroppedFiles): { file: File } | { problem: string } | null {
+  if (files.length > 1) return { problem: 'Solte um arquivo por vez.' }
+  if (hasFolder) return { problem: 'Isso é uma pasta. Solte o arquivo OFX.' }
+  return files.length === 1 ? { file: files[0] } : null
+}
+
 /**
  * Accepts files dropped anywhere on the window while the component is mounted,
  * so that a missed target never makes the browser leave the page to open the

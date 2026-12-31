@@ -49,6 +49,7 @@ function reply(path: string, params: URLSearchParams): Reply {
   const refusal = (code: string) => ({ body: { code, detail: 'Recusado.' }, status: 404 })
   const groups = store[params.get('month')!]
   if (!groups) return refusal('unknown_statement')
+  if (params.get('merchant') === 'Extinto') return refusal('unknown_merchant')
   if (params.get('category') === 'Extinta') return refusal('unknown_category')
   if (params.get('tag') === 'extinta') return refusal('unknown_tag')
   return { body: filtered(groups, params) }
@@ -259,6 +260,9 @@ describe('filtros', () => {
     ['?sem-categoria=1', ['Oficina Trilho', 'Quitanda da Vila'], '2 de 7 lançamentos, somando R$ 169,99'],
     ['?busca=quitanda&tag=feira&sem-categoria=1', ['Quitanda da Vila'], '1 de 7 lançamentos, somando R$ 19,99'],
     ['?busca=quitanda&tag=feira&categoria=Mercado', ['Quitanda do Porto'], '1 de 7 lançamentos, somando R$ 52,30'],
+    ['?estabelecimento=Quitanda+da+Vila', ['Quitanda da Vila'], '1 de 7 lançamentos, somando R$ 19,99'],
+    ['?estabelecimento=Editora+Lumen', ['Editora Lumen', 'IOF da compra de Editora Lumen', 'Devolução do IOF da compra de Editora Lumen'], '3 de 7 lançamentos, 2 deles IOF, somando R$ 80,00'],
+    ['?busca=quitanda&estabelecimento=Quitanda+da+Vila&tag=feira', ['Quitanda da Vila'], '1 de 7 lançamentos, somando R$ 19,99'],
     ['?busca=pagamento', ['Pagamento recebido'], '1 de 7 lançamentos: 1 pagamento, que não entra na soma'],
   ])('pelo endereço: %s', async (query, expected, text) => {
     await open(`/extrato${query}`)
@@ -317,6 +321,38 @@ describe('filtros', () => {
     expect(url()).toBe(after)
     expect(document.activeElement).toBe(select(name))
     expect(screen.getByRole('table')).toBeTruthy()
+  })
+
+  test('o estabelecimento do endereço aparece por inteiro e pode ser tirado', async () => {
+    const { url } = await open('/extrato?mes=2027-03&estabelecimento=Quitanda+da+Vila&sem-categoria=1')
+
+    const filter = screen.getByText('Quitanda da Vila', { selector: 'strong' })
+    expect(filter.closest('p')!.textContent).toBe('Estabelecimento: Quitanda da Vila')
+    // The number would be the whole statement's.
+    expect(button('Só sem categoria')).toBeTruthy()
+    await press('Remover filtro de estabelecimento')
+    expect(url()).toBe('?mes=2027-03&sem-categoria=1')
+    expect(names()).toEqual(['Oficina Trilho', 'Quitanda da Vila'])
+    expect(document.activeElement).toBe(field())
+    expect(screen.queryByRole('button', { name: 'Remover filtro de estabelecimento' })).toBeNull()
+  })
+
+  test('outros filtros o mantêm, e "Limpar filtros" o tira', async () => {
+    const { url } = await open('/extrato?estabelecimento=Quitanda+da+Vila')
+    await choose('Tag', 'feira')
+    expect(url()).toBe('?estabelecimento=Quitanda+da+Vila&tag=feira')
+    await press('Limpar filtros')
+    expect(url()).toBe('')
+    expect(names()).toHaveLength(7)
+  })
+
+  test('um estabelecimento que não existe: avisa e tira só esse filtro', async () => {
+    const { url } = await open('/extrato?estabelecimento=Extinto&tag=feira')
+    expect(status()).toBe('Este estabelecimento não está nas faturas importadas')
+    await press('Ver todos os estabelecimentos')
+    expect(url()).toBe('?tag=feira')
+    expect(document.activeElement).toBe(field())
+    expect(names()).toEqual(['Quitanda do Porto', 'Quitanda da Vila'])
   })
 
   test('a categoria do endereço com outra grafia não passa pela do menu', async () => {

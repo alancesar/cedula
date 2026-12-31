@@ -1,7 +1,8 @@
-import { useEffect, useRef, useState, type ComponentProps, type ReactNode } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { Link, useBlocker } from 'react-router'
 import { InklessNote } from '@/components/cedula/Cedula'
+import { ClearButton, Message } from '@/components/Message'
 import { Notice } from '@/components/Notice'
 import { PageTitle } from '@/components/PageTitle'
 import { SavedMessage } from '@/components/SavedMessage'
@@ -11,8 +12,8 @@ import { OlderDialog } from '@/components/statement/OlderDialog'
 import { StatementStrip } from '@/components/statement/StatementStrip'
 import { TransactionTable } from '@/components/statement/TransactionTable'
 import { Button } from '@/components/ui/button'
-import { ApiError } from '@/lib/api'
 import { remainingText } from '@/lib/edit-text'
+import { errorText } from '@/lib/error-text'
 import { resultText } from '@/lib/result-text'
 import { isFiltered, readFilters, writeFilters } from '@/lib/statement-link'
 import { transactionsText } from '@/lib/statement-text'
@@ -22,6 +23,7 @@ import {
   type ListedStatement,
   type StatementView,
 } from '@/lib/transactions-api'
+import { unknownFilterText } from '@/lib/unknown-filter-text'
 import { useRowFocus } from '@/lib/use-row-focus'
 import { useDelayedSearch, useStatementFilters } from '@/lib/use-statement-filters'
 import { useTransactionEdits } from '@/lib/use-transaction-edits'
@@ -102,17 +104,16 @@ export function StatementPage() {
       Tentar de novo
     </Button>
   )
+  const failure = error && errorText(error, 'Não foi possível mostrar a fatura')
   const isEmpty = data?.statements.length === 0
   const isUnknownMonth = data !== undefined && !isEmpty && data.statement === null
   const message = isEmpty
     ? 'Nenhuma fatura importada'
     : isUnknownMonth
       ? 'Não há fatura importada neste mês'
-      : data?.unknownFilter === 'category'
-        ? 'Esta categoria não existe mais'
-        : data?.unknownFilter === 'tag'
-          ? 'Esta tag não existe mais'
-          : ''
+      : data?.unknownFilter
+        ? unknownFilterText[data.unknownFilter]
+        : ''
   const isDone = filters.uncategorized && statement?.pending_count === 0
   const status = isPlaceholderData
     ? 'Filtrando…'
@@ -161,6 +162,7 @@ export function StatementPage() {
           pendingCount={statement?.pending_count}
           refs={{ search: searchRef, category: categoryRef, tag: tagRef }}
           onMenuOpenChange={setIsMenuOpen}
+          onMerchantRemove={removeMerchant}
         />
       )}
 
@@ -217,6 +219,10 @@ export function StatementPage() {
           <Message title={message}>
             <Button onClick={() => change({ month: null })}>Ver a fatura mais recente</Button>
           </Message>
+        ) : data?.unknownFilter === 'merchant' ? (
+          <Message title={message}>
+            <Button onClick={removeMerchant}>Ver todos os estabelecimentos</Button>
+          </Message>
         ) : data?.unknownFilter === 'category' ? (
           <Message title={message}>
             <Button
@@ -239,9 +245,9 @@ export function StatementPage() {
               Ver todas as tags
             </Button>
           </Message>
-        ) : !data && error ? (
-          <Notice role="alert" title={errorText(error).title}>
-            <p>{errorText(error).text}</p>
+        ) : !data && failure ? (
+          <Notice role="alert" title={failure.title}>
+            <p>{failure.text}</p>
             {retry}
           </Notice>
         ) : !list ? (
@@ -301,6 +307,12 @@ export function StatementPage() {
     </div>
   )
 
+  // Both buttons that do this go away with the filter.
+  function removeMerchant() {
+    change({ merchant: null })
+    searchRef.current?.focus()
+  }
+
   function clearAll() {
     clear()
     searchRef.current?.focus()
@@ -308,35 +320,3 @@ export function StatementPage() {
 }
 
 const monthOf = (search: string) => readFilters(new URLSearchParams(search)).month
-
-function ClearButton({ children = 'Limpar filtros', ...props }: ComponentProps<typeof Button>) {
-  return (
-    <Button
-      variant="outline"
-      size="sm"
-      data-empty-action
-      className="border-foreground bg-card"
-      {...props}
-    >
-      {children}
-    </Button>
-  )
-}
-
-function Message({ title, children }: { title: string; children?: ReactNode }) {
-  return (
-    <div className="flex flex-col items-start gap-5 border-t border-foreground px-4 py-10">
-      <p className="font-display text-2xl font-extrabold">{title}</p>
-      {children}
-    </div>
-  )
-}
-
-function errorText(error: Error): { title: string; text: string } {
-  return error instanceof ApiError
-    ? { title: 'Não foi possível mostrar a fatura', text: error.message }
-    : {
-        title: 'Não foi possível falar com o aplicativo',
-        text: 'Confira se ele está rodando e tente de novo.',
-      }
-}

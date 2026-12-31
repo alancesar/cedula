@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { lockText, PickerContent, usePicker } from '@/components/statement/Picker'
+import { lockText, PickerContent, usePicker } from '@/components/Picker'
 import { CommandGroup, CommandItem } from '@/components/ui/command'
 import { Popover } from '@/components/ui/popover'
 import { findNames } from '@/lib/fold'

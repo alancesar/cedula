@@ -2,6 +2,7 @@ import { useEffect, useEffectEvent, useState } from 'react'
 import { useLocation, useNavigationType, useSearchParams } from 'react-router'
 import {
   cleanSearch,
+  noFilters,
   readFilters,
   writeFilters,
   type StatementFilters,
@@ -67,7 +68,7 @@ export function useStatementFilters() {
   return {
     filters,
     change,
-    clear: () => change({ search: null, category: null, tag: null, uncategorized: false }),
+    clear: () => change({ ...noFilters, month: filters.month }),
     search: {
       text: draft ? draft.text : (filters.search ?? ''),
       type: (text: string) =>

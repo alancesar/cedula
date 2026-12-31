@@ -1,5 +1,5 @@
-import { useEffect, useRef, type ReactNode } from 'react'
-import { Link } from 'react-router'
+import { useEffect, useEffectEvent, useRef, useState, type ReactNode } from 'react'
+import { Link, useLocation } from 'react-router'
 import { InklessPreviewNote } from '@/components/cedula/Cedula'
 import { PageTitle } from '@/components/PageTitle'
 import { Button } from '@/components/ui/button'
@@ -13,6 +13,7 @@ import {
 import { ActionButton } from '@/components/ActionButton'
 import { Notice } from '@/components/Notice'
 import { StatementNote } from '@/components/upload/StatementNote'
+import { peekFile, releaseFile } from '@/lib/file-handover'
 import { formatAmount } from '@/lib/money'
 import { statementPath } from '@/lib/statement-link'
 import {
@@ -40,6 +41,16 @@ export function UploadPage() {
   const fileButtonRef = useRef<HTMLButtonElement>(null)
   const noticeRef = useRef<HTMLDivElement>(null)
   const lastFocused = useRef<Element>(null)
+
+  // The file given to Análise. It is only previewed, like one chosen here. This
+  // state survives StrictMode mounting twice; the file's place in memory does not.
+  const { state } = useLocation()
+  const [handedFile] = useState(() => peekFile(state))
+  const openHandedFile = useEffectEvent(() => {
+    releaseFile()
+    if (handedFile) void selectFile(handedFile)
+  })
+  useEffect(() => openHandedFile(), [])
 
   const { phase } = upload
   const preview = phase === 'empty' ? null : upload.preview

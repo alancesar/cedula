@@ -1,13 +1,7 @@
 import type { Ref } from 'react'
-import { useQuery, type UseQueryResult } from '@tanstack/react-query'
+import { useQuery } from '@tanstack/react-query'
+import { NameSelect } from '@/components/NameSelect'
 import { Button } from '@/components/ui/button'
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select'
 import { sameTag } from '@/lib/tag-name'
 import { categoriesQuery, tagsQuery } from '@/lib/transactions-api'
 import type { StatementFiltersControl } from '@/lib/use-statement-filters'
@@ -24,16 +18,18 @@ export function FilterBar({
   pendingCount,
   refs,
   onMenuOpenChange,
+  onMerchantRemove,
 }: {
   control: StatementFiltersControl
   /** Undefined while the statement is unknown. */
   pendingCount: number | undefined
   refs: FilterBarRefs
   onMenuOpenChange: (isOpen: boolean) => void
+  onMerchantRemove: () => void
 }) {
   const categories = useQuery(categoriesQuery)
   const tags = useQuery(tagsQuery)
-  const { category, tag, uncategorized } = filters
+  const { search: searched, merchant, category, tag, uncategorized } = filters
 
   return (
     <div role="search" className="flex flex-wrap items-center justify-between gap-3 pt-6 pb-5">
@@ -98,10 +94,27 @@ export function FilterBar({
           >
             {pendingText(
               // The number is the statement's: other filters would make it untrue.
-              filters.search === null && category === null && tag === null ? pendingCount : 0,
+              [searched, merchant, category, tag].every((each) => each === null) ? pendingCount : 0,
             )}
           </Button>
         )
+      )}
+      {/* It only comes from a link: the search is how this page looks for a merchant. */}
+      {merchant !== null && (
+        <div className="flex basis-full items-center gap-3 text-sm">
+          <p className="min-w-0 wrap-anywhere">
+            Estabelecimento: <strong className="font-bold">{merchant}</strong>
+          </p>
+          <Button
+            variant="outline"
+            size="sm"
+            aria-label="Remover filtro de estabelecimento"
+            onClick={onMerchantRemove}
+            className="border-foreground bg-card"
+          >
+            Remover
+          </Button>
+        </div>
       )}
     </div>
   )
@@ -110,66 +123,6 @@ export function FilterBar({
 function pendingText(count = 0): string {
   if (count === 0) return 'Só sem categoria'
   return count === 1 ? 'Só 1 sem categoria' : `Só os ${count} sem categoria`
-}
-
-/** A menu of names, which can be any text: "=" tells them from the first option. */
-function NameSelect({
-  ref,
-  label,
-  all,
-  value,
-  options,
-  isSame = Object.is,
-  onOpenChange,
-  onChange,
-}: {
-  ref: Ref<HTMLButtonElement>
-  label: string
-  all: string
-  value: string | null
-  options: UseQueryResult<string[]>
-  /** Categories must be exact; tags have their own rule. */
-  isSame?: (one: string, other: string) => boolean
-  onOpenChange: (isOpen: boolean) => void
-  onChange: (value: string | null) => void
-}) {
-  const names = options.data ?? []
-  // The address can have a name that is not listed.
-  const chosen = value === null ? null : (names.find((name) => isSame(name, value)) ?? value)
-
-  return (
-    <Select
-      value={chosen === null ? 'all' : `=${chosen}`}
-      onOpenChange={onOpenChange}
-      onValueChange={(next) => onChange(next === 'all' ? null : next.slice(1))}
-    >
-      <SelectTrigger
-        ref={ref}
-        aria-label={label}
-        className="max-w-75 gap-2.5 text-sm data-[size=default]:h-10"
-      >
-        <SelectValue>
-          <span className="block truncate">{chosen ?? all}</span>
-        </SelectValue>
-      </SelectTrigger>
-      <SelectContent position="popper" align="start" className="max-w-100">
-        <SelectItem value="all">{all}</SelectItem>
-        {chosen !== null && !names.includes(chosen) && (
-          <SelectItem value={`=${chosen}`}>{chosen}</SelectItem>
-        )}
-        {names.map((name) => (
-          <SelectItem key={name} value={`=${name}`}>
-            {name}
-          </SelectItem>
-        ))}
-        {options.isError && !options.data && (
-          <SelectItem value="error" disabled>
-            Não foi possível carregar a lista
-          </SelectItem>
-        )}
-      </SelectContent>
-    </Select>
-  )
 }
 
 // Drawn in Paper; lucide's has another shape.

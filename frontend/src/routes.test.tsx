@@ -7,14 +7,17 @@ import {
   screen,
   within,
 } from '@testing-library/react'
+import { useState } from 'react'
 import { createMemoryRouter, RouterProvider, type RouteObject } from 'react-router'
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
-import { AppLayout } from './components/AppLayout'
+import { useReportStatements } from './lib/has-statements'
 import { createQueryClient } from './lib/query-client'
+import { analyzed } from './pages/analysis-fakes'
+import { group, line, summary } from './pages/statement-fakes'
 import { pages, routes } from './routes'
 
 beforeEach(() => {
-  // The Análise placeholder asks for /api/health; these tests do not depend on it.
+  // The pages' data never comes; the tests that need some answer for themselves.
   vi.stubGlobal(
     'fetch',
     vi.fn(() => new Promise<Response>(() => {})),
@@ -106,11 +109,32 @@ test('o cabeçalho leva a todas as páginas', () => {
 })
 
 describe('"Enviar fatura" depende de haver faturas só na Análise', () => {
-  function openWith(path: string, hasStatements: boolean | undefined) {
-    open(path, [
-      { element: <AppLayout hasStatements={hasStatements} />, children: pages },
-    ])
+  /** The page itself finds out, from the API. Undefined: it never answers. */
+  async function openWith(path: string, hasStatements: boolean | undefined) {
+    const store = { '2027-03': [group(line('Quitanda do Porto', 5230))] }
+    vi.stubGlobal('fetch', (url: string) => {
+      const { pathname, searchParams } = new URL(url, 'http://localhost')
+      if (hasStatements === undefined) return new Promise(() => {})
+      return Promise.resolve(
+        Response.json(
+          pathname === '/api/statements' && hasStatements
+            ? [summary('2027-03', store['2027-03'])]
+            : pathname === '/api/analysis'
+              ? analyzed(store, searchParams)
+              : [],
+        ),
+      )
+    })
+    const router = open(path)
     expect(screen.getByRole('banner')).toBeTruthy()
+    if (path === '/' && hasStatements === false) {
+      expect((await screen.findAllByText('Nenhuma fatura por aqui')).length).toBeGreaterThan(0)
+    } else if (path === '/' && hasStatements) {
+      expect(await screen.findByRole('list', { name: 'Mês a mês' })).toBeTruthy()
+    } else {
+      await act(async () => {})
+    }
+    return router
   }
 
   test.each([
@@ -120,10 +144,17 @@ describe('"Enviar fatura" depende de haver faturas só na Análise', () => {
     ['/extrato', false, true],
     ['/categorias', false, true],
     ['/enviar-fatura', true, false],
-  ])('em %s, com faturas = %s, aparece: %s', (path, hasStatements, visible) => {
-    openWith(path, hasStatements)
+  ])('em %s, com faturas = %s, aparece: %s', async (path, hasStatements, visible) => {
+    await openWith(path, hasStatements)
 
     expect(uploadLink() !== null).toBe(visible)
+  })
+
+  test('volta a aparecer ao sair da Análise vazia', async () => {
+    const router = await openWith('/', false)
+    expect(uploadLink()).toBeNull()
+    await act(() => router.navigate('/categorias'))
+    expect(uploadLink()).toBeTruthy()
   })
 })
 
@@ -165,6 +196,34 @@ describe('foco', () => {
     expect(first.textContent).toBe('Pular para o conteúdo')
     expect(first.getAttribute('href')).toBe(`#${screen.getByRole('main').id}`)
   })
+})
+
+test('se a Análise vazia quebra, "Enviar fatura" volta com o erro', () => {
+  vi.spyOn(console, 'error').mockImplementation(() => {})
+  function EmptyThenBroken() {
+    const [isBroken, setIsBroken] = useState(false)
+    useReportStatements(false)
+    if (isBroken) throw new Error('quebrou')
+    return <button onClick={() => setIsBroken(true)}>Quebrar</button>
+  }
+  const [layout] = routes
+  const [boundary] = layout.children!
+  open('/', [
+    {
+      element: layout.element,
+      children: [
+        {
+          errorElement: boundary.errorElement,
+          children: [{ ...pages[0], element: <EmptyThenBroken /> } as RouteObject],
+        },
+      ],
+    },
+  ])
+  expect(uploadLink()).toBeNull()
+
+  fireEvent.click(screen.getByRole('button', { name: 'Quebrar' }))
+  expect(screen.getByRole('alert').textContent).toContain('Algo deu errado')
+  expect(uploadLink()).toBeTruthy()
 })
 
 test('uma página que quebra mostra o erro, com o título certo, e deixa sair dela', () => {

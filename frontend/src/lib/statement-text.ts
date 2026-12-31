@@ -11,9 +11,19 @@ export function monthNumber(month: string): number {
   return Number(month.slice(5, 7))
 }
 
+/** "dezembro" */
+export function monthWord(month: string): string {
+  return monthNames[monthNumber(month) - 1]
+}
+
+/** "dez" */
+export function shortMonth(month: string): string {
+  return monthWord(month).slice(0, 3)
+}
+
 /** "dezembro de 2026" */
 export function monthName(month: string): string {
-  return `${monthNames[monthNumber(month) - 1]} de ${month.slice(0, 4)}`
+  return `${monthWord(month)} de ${month.slice(0, 4)}`
 }
 
 /** "Dezembro de 2026" */
@@ -54,15 +64,17 @@ export function paymentsText(paymentCount: number, transactionCount: number): st
  * which still has the final word: change both together.
  */
 export function monthOptions(periodStart: string, periodEnd: string): string[] {
-  const last = monthIndex(periodEnd) + 1
+  const last = addMonths(periodEnd, 1)
   const months = []
-  for (let index = monthIndex(periodStart); index <= last; index++) {
-    const year = String(Math.floor(index / 12)).padStart(4, '0')
-    months.push(`${year}-${String((index % 12) + 1).padStart(2, '0')}`)
+  for (let month = addMonths(periodStart, 0); month <= last; month = addMonths(month, 1)) {
+    months.push(month)
   }
   return months
 }
 
-function monthIndex(day: string): number {
-  return Number(day.slice(0, 4)) * 12 + monthNumber(day) - 1
+/** The month this many after the one of a month or day. */
+export function addMonths(day: string, count: number): string {
+  const index = Number(day.slice(0, 4)) * 12 + monthNumber(day) - 1 + count
+  const year = String(Math.floor(index / 12)).padStart(4, '0')
+  return `${year}-${String((index % 12) + 1).padStart(2, '0')}`
 }

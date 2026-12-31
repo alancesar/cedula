@@ -1,7 +1,7 @@
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from 'react'
 import { flushSync } from 'react-dom'
 import { CategoryPicker } from '@/components/statement/CategoryPicker'
-import { PickerTrigger } from '@/components/statement/Picker'
+import { PickerTrigger } from '@/components/Picker'
 import { SelectionBar } from '@/components/statement/SelectionBar'
 import { TagPicker } from '@/components/statement/TagPicker'
 import { Button } from '@/components/ui/button'

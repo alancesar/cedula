@@ -1,14 +1,17 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { Outlet, ScrollRestoration, useLocation, useMatches } from 'react-router'
 import { AppHeader } from '@/components/AppHeader'
 import { pageTitleId } from '@/components/PageTitle'
+import type { LayoutContext } from '@/lib/has-statements'
 import { showsUploadLink, type UploadLinkRule } from '@/lib/upload-link'
 
 /** What each page tells the layout, in its route's `handle`. */
 export type PageHandle = { uploadLink: UploadLinkRule }
 
-// Item 14 supplies hasStatements; until then the answer is unknown.
-export function AppLayout({ hasStatements }: { hasStatements?: boolean }) {
+export function AppLayout() {
+  // Only the page knows, and only after the API answers it.
+  const [hasStatements, reportStatements] = useState<boolean>()
+  const context = useMemo<LayoutContext>(() => ({ reportStatements }), [])
   const matches = useMatches()
   const { uploadLink } = matches[matches.length - 1].handle as PageHandle
   const { pathname } = useLocation()
@@ -39,7 +42,7 @@ export function AppLayout({ hasStatements }: { hasStatements?: boolean }) {
         aria-labelledby={pageTitleId}
         className="flex flex-col gap-6 pt-10 outline-none"
       >
-        <Outlet />
+        <Outlet context={context} />
       </main>
       <ScrollRestoration />
     </div>

@@ -39,13 +39,17 @@ export function summary(month: string, groups: Group[]): ListedStatement {
 }
 
 export function filtered(groups: Group[], params: URLSearchParams): TransactionList {
-  const [search, category, tag] = ['search', 'category', 'tag'].map((name) => params.get(name))
+  const [search, merchant, category, tag] = ['search', 'merchant', 'category', 'tag'].map((name) =>
+    params.get(name),
+  )
   const found = groups
     .map((each) => {
       const match = <T extends Line>(one: T): T => ({
         ...one,
         matched:
           (!search || each.description.toLowerCase().includes(search.toLowerCase())) &&
+          // As in the API, an IOF is found through its purchase.
+          (!merchant || each.merchant === merchant) &&
           (!category || one.category === category) &&
           (!tag || each.tags.includes(tag)) &&
           (!params.has('uncategorized') || (one.category === null && one.type !== 'payment')),

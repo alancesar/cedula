@@ -1,6 +1,6 @@
 import type { KeyboardEvent, Ref } from 'react'
 import { CategoryPicker } from '@/components/statement/CategoryPicker'
-import { PickerTrigger } from '@/components/statement/Picker'
+import { PickerTrigger } from '@/components/Picker'
 import { TagPicker } from '@/components/statement/TagPicker'
 import { Button } from '@/components/ui/button'
 import { formatAmount } from '@/lib/money'
