@@ -1,6 +1,6 @@
 import unicodedata
 from collections import Counter, defaultdict
-from collections.abc import Sequence
+from collections.abc import Collection, Sequence
 from dataclasses import dataclass, field
 from datetime import date
 
@@ -28,6 +28,8 @@ class Filters:
 
     month: date | None = None
     search: str | None = None
+    # The exact name, unlike the search.
+    merchant: str | None = None
     category: str | None = None
     tag: str | None = None
     uncategorized: bool = False
@@ -98,7 +100,7 @@ def list_statements(session: Session) -> list[StatementSummary]:
                 for group in groups[month]
                 for line in group.lines
             ),
-            sum(any(map(_is_uncategorized, group.lines)) for group in groups[month]),
+            sum(any(map(is_uncategorized, group.lines)) for group in groups[month]),
         )
         for month, period_start, period_end in session.execute(
             select(
@@ -110,6 +112,14 @@ def list_statements(session: Session) -> list[StatementSummary]:
 
 def category_names(session: Session) -> list[str]:
     return sorted(session.scalars(select(Category.name)), key=_folded)
+
+
+def merchant_names(session: Session) -> list[str]:
+    """Those with a transaction: a replacement can leave a merchant with none."""
+    names = session.scalars(
+        select(Merchant.name).where(Merchant.id.in_(select(Transaction.merchant_id)))
+    )
+    return sorted(names, key=name_order)
 
 
 def summarize_categories(
@@ -158,11 +168,26 @@ def list_transactions(session: Session, filters: Filters) -> list[Group]:
     if filters.month is not None:
         same_month = select(Statement.id).where(Statement.month == filters.month)
         if session.scalars(same_month).first() is None:
-            raise ApiError(
-                404, "unknown_statement", "Não há fatura importada neste mês."
-            )
+            raise unknown_statement()
+    months = None if filters.month is None else [filters.month]
+    return matching_groups(session, filters, months)
+
+
+def matching_groups(
+    session: Session, filters: Filters, months: Collection[date] | None
+) -> list[Group]:
+    """Like list_transactions, in these months, or in all of them, instead of one."""
     if filters.category is not None:
         find_category(session, filters.category)
+    if filters.merchant is not None and filters.merchant not in set(
+        # Compared here for the same reason as in find_category.
+        session.scalars(select(Merchant.name))
+    ):
+        raise ApiError(
+            404,
+            "unknown_merchant",
+            "Este estabelecimento não foi encontrado nas faturas importadas.",
+        )
     wanted_tag = None
     if filters.tag is not None:
         wanted_tag = tag_key(clean_tag(filters.tag))
@@ -180,7 +205,8 @@ def list_transactions(session: Session, filters: Filters) -> list[Group]:
         related = (line, main)
         return (
             (filters.category is None or line.category == filters.category)
-            and (not filters.uncategorized or _is_uncategorized(line))
+            and (filters.merchant is None or main.merchant == filters.merchant)
+            and (not filters.uncategorized or is_uncategorized(line))
             and (
                 wanted_tag is None
                 or any(wanted_tag == tag_key(tag) for x in related for tag in x.tags)
@@ -192,7 +218,7 @@ def list_transactions(session: Session, filters: Filters) -> list[Group]:
         )
 
     found = []
-    for group in _groups(session, filters.month):
+    for group in _groups(session, months):
         for line in group.lines:
             line.matched = matches(line, group.main)
         if any(line.matched for line in group.lines):
@@ -224,8 +250,17 @@ def find_category(session: Session, name: str) -> int:
     return category_id
 
 
-def _is_uncategorized(line: Line) -> bool:
+def is_uncategorized(line: Line) -> bool:
     return line.category is None and line.type is not TransactionType.PAYMENT
+
+
+def unknown_statement() -> ApiError:
+    return ApiError(404, "unknown_statement", "Não há fatura importada neste mês.")
+
+
+def name_order(name: str) -> tuple[str, str]:
+    """Sorts like the menus, with a fixed order for names that fold to the same."""
+    return _folded(name), name
 
 
 def _folded(text: str) -> str:
@@ -236,8 +271,8 @@ def _folded(text: str) -> str:
     return " ".join(plain.split())
 
 
-def _groups(session: Session, month: date | None) -> list[Group]:
-    """The month's transactions, or all of them, in file order."""
+def _groups(session: Session, months: Collection[date] | None) -> list[Group]:
+    """The months' transactions, or all of them, in file order."""
     query = (
         select(
             Transaction.id,
@@ -266,9 +301,9 @@ def _groups(session: Session, month: date | None) -> list[Group]:
         .join(Transaction, transaction_tags.c.transaction_id == Transaction.id)
         .join(Statement, Transaction.statement_id == Statement.id)
     )
-    if month is not None:
-        query = query.where(Statement.month == month)
-        links = links.where(Statement.month == month)
+    if months is not None:
+        query = query.where(Statement.month.in_(months))
+        links = links.where(Statement.month.in_(months))
 
     lines: dict[int, Line] = {}
     sources: dict[int, int | None] = {}

@@ -20,6 +20,7 @@ from app.models import (
     TransactionType,
     transaction_tags,
 )
+from app.months import month_number
 from app.ofx import InvalidOfxError, ParsedStatement
 
 # The only card in V1, created by the first migration.
@@ -154,16 +155,11 @@ def _check(parsed: ParsedStatement, month: date) -> None:
         raise InvalidOfxError("A fatura não tem lançamentos.")
     # Mirrored by monthOptions in frontend/src/lib/statement-text.ts, which offers
     # these months: change both together.
-    first, last = _month_number(parsed.period_start), _month_number(parsed.period_end)
-    if not first <= _month_number(month) <= last + 1:
+    first, last = month_number(parsed.period_start), month_number(parsed.period_end)
+    if not first <= month_number(month) <= last + 1:
         raise ApiError(
             422, "invalid_month", "O mês não combina com o período da fatura."
         )
-
-
-def _month_number(day: date) -> int:
-    """Consecutive months have consecutive numbers."""
-    return day.year * 12 + day.month
 
 
 def _name(month: date) -> str:
@@ -346,7 +342,7 @@ def _first_installment_categories(
                 transaction.merchant_name,
                 transaction.raw.amount_cents,
                 installment.count,
-                _month_number(month) - (installment.number - 1),
+                month_number(month) - (installment.number - 1),
             )
     if not keys:
         return {}
@@ -365,9 +361,7 @@ def _first_installment_categories(
         .join(Statement, Transaction.statement_id == Statement.id)
         .where(Statement.card_id == card_id, Transaction.installment_number == 1)
     ):
-        firsts[name, amount_cents, count, _month_number(first_month)].append(
-            category_id
-        )
+        firsts[name, amount_cents, count, month_number(first_month)].append(category_id)
 
     claims = Counter(keys.values())
     return {

@@ -73,6 +73,7 @@ The user merges every pull request.
 | `backend/app/interpretation.py` | Type, merchant, installment and IOF links |
 | `backend/app/importing.py` | Imports and replaces statements |
 | `backend/app/listing.py`, `editing.py`, `refs.py`, `tags.py` | Lists and edits transactions |
+| `backend/app/analysis.py` | Calculates the analysis of a month |
 | `backend/app/categories.py`, `names.py` | Manages categories; the rules for tag and category names |
 | `backend/app/models.py`, `backend/migrations/` | Database schema |
 | `frontend/src/` | React app; generated shadcn/ui components in `components/ui/` |

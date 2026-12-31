@@ -4,7 +4,7 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.trustedhost import TrustedHostMiddleware
 
-from app import categories, statements, transactions
+from app import analysis, categories, statements, transactions
 from app.database import create_db_engine, database_url
 from app.errors import add_error_handlers
 
@@ -24,6 +24,7 @@ add_error_handlers(app)
 app.include_router(statements.router)
 app.include_router(transactions.router)
 app.include_router(categories.router)
+app.include_router(analysis.router)
 
 
 @app.get("/api/health")
