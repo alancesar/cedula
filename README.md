@@ -1,22 +1,63 @@
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/brand/icon.svg">
-  <img src="docs/brand/icon-light.svg" alt="" width="96" height="96">
-</picture>
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/brand/icon.svg">
+    <img src="docs/brand/icon-light.svg" alt="" width="128" height="128">
+  </picture>
+</p>
 
-# Cédula
+<h1 align="center">Cédula</h1>
 
-Aplicação local que mostra para onde foi o dinheiro do cartão de crédito. Todo
-mês você envia a fatura fechada do Nubank, em OFX, categoriza os lançamentos e vê
-a análise. Tudo roda e fica guardado no seu computador: não há conta nem senha.
+<p align="center">
+  <b>Para onde foi o dinheiro do cartão.</b><br>
+  Envie a fatura fechada do Nubank, categorize os lançamentos e veja o mês em uma cédula.<br>
+  Tudo roda e fica guardado no seu computador: não há conta nem senha.
+</p>
 
-![Tela de Análise: o total do mês desenhado como uma cédula, os gastos por categoria, a evolução mês a mês e os maiores estabelecimentos](docs/brand/analise.png)
+<p align="center">
+  <a href="https://github.com/alancesar/cedula/actions/workflows/check.yml"><img alt="Verificação" src="https://github.com/alancesar/cedula/actions/workflows/check.yml/badge.svg?branch=main"></a>
+  <img alt="Python 3.14" src="https://img.shields.io/badge/Python-3.14-3776AB?logo=python&logoColor=white">
+  <img alt="FastAPI" src="https://img.shields.io/badge/FastAPI-009688?logo=fastapi&logoColor=white">
+  <img alt="SQLite" src="https://img.shields.io/badge/SQLite-003B57?logo=sqlite&logoColor=white">
+  <img alt="React 19" src="https://img.shields.io/badge/React-19-61DAFB?logo=react&logoColor=black">
+  <img alt="Tailwind CSS 4" src="https://img.shields.io/badge/Tailwind_CSS-4-06B6D4?logo=tailwindcss&logoColor=white">
+  <a href="LICENSE"><img alt="Licença MIT" src="https://img.shields.io/badge/licen%C3%A7a-MIT-4B4E9E"></a>
+</p>
 
-![Tela do Extrato: os lançamentos da fatura, com categoria e tags](docs/brand/extrato.png)
+<p align="center">
+  <a href="#telas">Telas</a> ·
+  <a href="#o-que-ela-faz">O que ela faz</a> ·
+  <a href="#começar">Começar</a> ·
+  <a href="#seus-dados">Seus dados</a> ·
+  <a href="#por-dentro">Por dentro</a> ·
+  <a href="#desenvolvimento">Desenvolvimento</a>
+</p>
 
-As imagens usam dados inventados. Este é um projeto independente, sem vínculo com
-o Nubank.
+> A Cédula é um projeto independente, sem vínculo com o Nubank.
 
-## Requisitos
+## Telas
+
+![Análise: o total do mês desenhado como uma cédula, os gastos por categoria, a evolução mês a mês e os maiores estabelecimentos](docs/screens/analise.png)
+
+| Enviar fatura | Extrato |
+|---|---|
+| ![Envio da fatura: o mês sugerido, o total e quantos lançamentos já têm categoria](docs/screens/enviar.png) | ![Extrato: os lançamentos da fatura, com categoria, tags e valor](docs/screens/extrato.png) |
+| **Vários de uma vez** | **Categorias** |
+| ![Três lançamentos selecionados, com os botões para definir a categoria e adicionar uma tag](docs/screens/lote.png) | ![Categorias, com estabelecimentos, lançamentos e total do mês de cada uma](docs/screens/categorias.png) |
+
+<sub>Os estabelecimentos e os valores das imagens são inventados.</sub>
+
+## O que ela faz
+
+- **Confere antes de importar**: mostra o período, o total e o que já vem categorizado.
+- **Lembra das suas escolhas**: um estabelecimento já categorizado vem preenchido nas próximas faturas.
+- **Entende a fatura**: as parcelas e os estornos recebem a categoria da compra, e o IOF fica ligado a ela.
+- **Organiza rápido**: busca, filtros, tags e edição de vários lançamentos de uma vez.
+- **Mostra o mês**: gastos por categoria, comparação com o mês anterior, evolução e maiores estabelecimentos.
+- **Não adivinha com dinheiro**: o que é ambíguo fica sem ligação, ou é recusado com um aviso claro.
+
+## Começar
+
+### Requisitos
 
 - Git e make
 - [uv](https://docs.astral.sh/uv/) 0.13 ou mais recente (ele baixa o Python 3.14, se faltar)
@@ -25,7 +66,7 @@ o Nubank.
 Testado no macOS 27 (Apple Silicon), com uv 0.13.5 e Node 24.22. A verificação
 automática do projeto roda no Ubuntu. O Windows não foi testado.
 
-## Instalar
+### Instalar
 
 Precisa de internet, para baixar as dependências.
 
@@ -35,7 +76,7 @@ cd cedula
 make install
 ```
 
-## Rodar
+### Rodar
 
 ```sh
 make run
@@ -49,7 +90,7 @@ Só este computador acessa a aplicação. Se a porta 8000 já estiver em uso, o
 comando avisa e não inicia: feche o outro programa, ou a outra Cédula, e tente de
 novo.
 
-## Primeiro uso
+### Primeiro uso
 
 1. Tenha o arquivo da fatura **fechada**, em OFX.
 2. Em **Enviar fatura**, escolha o arquivo, confira o mês sugerido e importe.
@@ -115,16 +156,37 @@ uv venv --clear backend/.venv
 make install
 ```
 
+## Por dentro
+
+```mermaid
+flowchart LR
+    OFX["Fatura em OFX"] --> READ["Leitura<br>ofx.py"]
+    subgraph PC["Seu computador"]
+        READ --> UNDER["Interpretação<br>tipo, parcelas, estornos e IOF"]
+        UNDER --> DB[("SQLite<br>data/cedula.db")]
+        DB <--> API["API<br>FastAPI"]
+        API <--> WEB["Página<br>React"]
+    end
+```
+
+| Caminho | O que tem |
+|---|---|
+| [`backend/`](backend) | API, leitura do OFX, regras de interpretação e migrações do banco |
+| [`frontend/`](frontend) | Página: React, Vite, Tailwind CSS e shadcn/ui |
+| [`docs/`](docs) | Decisões técnicas, ícones e telas |
+
 ## Desenvolvimento
 
 `make dev` inicia a API e a página com recarga automática, em
 <http://127.0.0.1:5173>. Ele não atualiza o banco: rode `make migrate` antes.
 `make check` roda a verificação completa, exigida em toda mudança.
 
-- [AGENTS.md](AGENTS.md): regras de trabalho e mapa do código
-- [RESUMO.md](RESUMO.md): especificação
-- [ROADMAP.md](ROADMAP.md): ordem do trabalho e decisões de produto
-- [docs/decisions.md](docs/decisions.md): decisões técnicas e seus motivos
+| Documento | Conteúdo |
+|---|---|
+| [AGENTS.md](AGENTS.md) | Regras de trabalho e mapa do código |
+| [RESUMO.md](RESUMO.md) | Especificação |
+| [ROADMAP.md](ROADMAP.md) | Ordem do trabalho e decisões de produto |
+| [docs/decisions.md](docs/decisions.md) | Decisões técnicas e seus motivos |
 
 ## Licença
 
