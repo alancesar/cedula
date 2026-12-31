@@ -48,6 +48,10 @@ novo.
 
 Em **Categorias** você cria, renomeia e remove categorias.
 
+O total soma tudo o que foi gasto na fatura. Se você pagou uma parte antes do
+fechamento, ele fica maior que o do aplicativo do banco, que já desconta esse
+pagamento.
+
 ## Seus dados
 
 Tudo fica em um arquivo, `backend/cedula.db`, que o Git ignora. A aplicação não

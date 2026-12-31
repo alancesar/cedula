@@ -419,13 +419,19 @@ def first_installment(engine, client, *extra: str) -> None:
     remember(engine, "Loja", "Mercado")
 
 
-def test_later_installment_prefers_the_first_ones_category(client, engine):
+@pytest.mark.parametrize(
+    "later",
+    [
+        buy("Loja - NuPay - 2/3"),
+        buy("Loja - Parcela 2/3", "-9.98"),
+        buy("Loja - Parcela 3/3"),
+    ],
+    ids=["same amount", "other cents", "paid early"],
+)
+def test_later_installment_prefers_the_first_ones_category(client, engine, later):
     first_installment(engine, client)
 
-    # Neither the FITID nor the format is known to persist between statements.
-    import_file(
-        client, engine, january(buy("Loja - NuPay - 2/3", fitid="outro")), JANUARY
-    )
+    import_file(client, engine, january(later), JANUARY)
 
     assert categories(engine, JANUARY) == ["Vestuário"]
 
@@ -442,13 +448,12 @@ def test_third_installment_looks_two_statements_back(client, engine):
 @pytest.mark.parametrize(
     "later",
     [
-        buy("Loja - Parcela 2/3", "-10.01"),
+        buy("Loja - Parcela 2/3", fitid="outro"),
         buy("Loja - Parcela 2/4"),
-        buy("Loja - Parcela 3/3"),
         buy("Loja - Parcela 1/3"),
         buy("Loja"),
     ],
-    ids=["amount", "count", "month", "another first", "no installment"],
+    ids=["fitid", "count", "another first", "no installment"],
 )
 def test_what_is_not_a_later_installment_uses_the_memory(client, engine, later):
     first_installment(engine, client)
@@ -502,8 +507,8 @@ def test_first_installment_on_another_card_is_not_inherited(client, engine):
 
 
 def test_two_possible_first_installments_are_ambiguous(client, engine):
-    first_installment(engine, client, buy("Loja - Parcela 1/3", fitid="fit-2"))
-    categorize(engine, "Loja - Parcela 1/3", "Vestuário", fitid="fit-2")
+    first_installment(engine, client, buy("Loja - Parcela 1/3"))
+    categorize(engine, "Loja - Parcela 1/3", "Vestuário", position=1)
 
     import_file(client, engine, january(buy("Loja - Parcela 2/3")), JANUARY)
 
@@ -512,9 +517,9 @@ def test_two_possible_first_installments_are_ambiguous(client, engine):
 
 def test_two_later_installments_of_one_first_are_ambiguous(client, engine):
     first_installment(engine, client)
-    later = [buy("Loja - Parcela 2/3", fitid=fitid) for fitid in ("a", "b")]
+    later = buy("Loja - Parcela 2/3")
 
-    import_file(client, engine, january(*later), JANUARY)
+    import_file(client, engine, january(later, later), JANUARY)
 
     assert categories(engine, JANUARY) == ["Mercado", "Mercado"]
 
@@ -526,6 +531,184 @@ def test_uncategorized_first_installment_falls_back_to_the_memory(client, engine
     import_file(client, engine, january(buy("Loja - Parcela 2/3")), JANUARY)
 
     assert categories(engine, JANUARY) == ["Mercado"]
+
+
+def test_installments_of_one_file_follow_its_first(client, engine):
+    """The first one is kept, and only then can the others know its category."""
+    first = buy("Loja - Parcela 1/3", "-10.02")
+    import_file(client, engine, make_ofx(first))
+    categorize(engine, "Loja - Parcela 1/3", "Vestuário")
+    remember(engine, "Loja", "Mercado")
+
+    content = make_ofx(buy("Loja - Parcela 3/3"), first, buy("Loja - Parcela 2/3"))
+    import_file(client, engine, content, replace=True)
+
+    assert categories(engine) == ["Vestuário"] * 3
+
+
+def test_the_iof_of_a_later_installment_gets_what_it_inherits(client, engine):
+    first_installment(engine, client)
+    iof = make_transaction(amount="-0.35", fitid="fit-1", memo='IOF de "Loja"')
+
+    import_file(client, engine, january(iof, buy("Loja - Parcela 2/3")), JANUARY)
+
+    assert categories(engine, JANUARY) == ["Vestuário", "Vestuário"]
+
+
+def test_a_first_installment_left_out_by_the_replacement_is_gone(client, engine):
+    first_installment(engine, client)
+
+    content = make_ofx(buy("Loja - Parcela 2/3"))
+    import_file(client, engine, content, replace=True)
+
+    assert categories(engine) == ["Mercado"]
+
+
+# Refunds and discounts
+
+
+REFUND = buy("Estorno de Loja", "4.00")
+
+
+@pytest.mark.parametrize("memo", ["Loja", "Loja - Parcela 1/3", "Loja - Parcela 2/3"])
+def test_a_refund_inherits_from_an_earlier_purchase(client, engine, memo):
+    import_file(client, engine, make_ofx(buy(memo)))
+    categorize(engine, memo, "Vestuário")
+    remember(engine, "Estorno de Loja", "Mercado")
+
+    import_file(client, engine, january(REFUND), JANUARY)
+
+    assert categories(engine, JANUARY) == ["Vestuário"]
+
+
+def test_a_discount_follows_the_lowest_installment_imported(client, engine):
+    import_file(client, engine, make_ofx(buy("Loja - Parcela 2/4")))
+    categorize(engine, "Loja - Parcela 2/4", "Vestuário")
+    remember(engine, "Loja", "Mercado")
+
+    content = january(REFUND, buy("Loja - Parcela 4/4"), buy("Loja - Parcela 3/4"))
+    import_file(client, engine, content, JANUARY)
+
+    assert categories(engine, JANUARY) == ["Vestuário", "Mercado", "Mercado"]
+
+
+def test_a_discount_follows_what_the_installment_of_its_file_inherits(client, engine):
+    first_installment(engine, client)
+    content = make_ofx(
+        REFUND, buy("Loja - Parcela 2/3"), start="20261018", end="20261118"
+    )
+
+    # The first one is in a later statement, so the source is the second.
+    import_file(client, engine, content, "2026-11")
+
+    assert categories(engine, "2026-11") == ["Vestuário", "Vestuário"]
+
+
+@pytest.mark.parametrize(
+    "purchases",
+    [
+        [buy("Loja", fitid="outro")],
+        [buy("Loja"), buy("Loja")],
+        [buy("Loja"), buy("Outra")],
+        [buy("Loja"), buy("Loja - Parcela 1/3")],
+        [buy("Loja - Parcela 1/3"), buy("Outra - Parcela 2/3")],
+        [buy("Loja - Parcela 1/3"), buy("Loja - Parcela 2/4")],
+        [buy("Loja - Parcela 1/3"), buy("Loja - Parcela 1/3")],
+        [buy("Loja", "0.00")],
+        [buy("Loja", "1.00")],
+    ],
+    ids=[
+        "fitid",
+        "equal",
+        "merchants",
+        "plain and installment",
+        "installments of two merchants",
+        "counts",
+        "repeated number",
+        "zero",
+        "another refund",
+    ],
+)
+def test_a_refund_without_exactly_one_purchase_uses_the_memory(
+    client, engine, purchases
+):
+    for name in ("Loja", "Outra"):
+        remember(engine, name, "Vestuário")
+    remember(engine, "Estorno de Loja", "Mercado")
+
+    import_file(client, engine, make_ofx(REFUND, *purchases))
+
+    assert categories(engine)[0] == "Mercado"
+
+
+def test_an_earlier_refund_does_not_make_the_purchase_ambiguous(client, engine):
+    import_file(client, engine, make_ofx(buy("Loja"), REFUND))
+    categorize(engine, "Loja", "Vestuário")
+
+    import_file(client, engine, january(REFUND), JANUARY)
+
+    assert categories(engine, JANUARY) == ["Vestuário"]
+
+
+def test_a_refund_ignores_a_purchase_of_a_later_statement(client, engine):
+    import_file(client, engine, january(buy("Loja")), JANUARY)
+    categorize(engine, "Loja", "Vestuário")
+
+    import_file(client, engine, make_ofx(REFUND))
+
+    assert categories(engine) == [None]
+
+
+def test_a_refund_ignores_the_purchase_of_another_card(client, engine):
+    with Session(engine) as session:
+        clothes_id = category_id(session, "Vestuário")
+    add_other_card_statement(
+        engine,
+        Transaction(
+            category_id=clothes_id,
+            fitid="fit-1",
+            posted_on=date(2026, 12, 1),
+            description="Loja",
+            amount_cents=1000,
+            type=TransactionType.PURCHASE,
+        ),
+    )
+
+    import_file(client, engine, january(REFUND), JANUARY)
+
+    assert categories(engine, JANUARY) == [None]
+
+
+def test_a_refund_of_an_uncategorized_purchase_uses_the_memory(client, engine):
+    remember(engine, "Estorno de Loja", "Mercado")
+
+    import_file(client, engine, make_ofx(buy("Loja"), REFUND))
+
+    assert categories(engine) == [None, "Mercado"]
+
+
+def test_a_replacement_keeps_refunds_and_links_the_new_ones(client, engine):
+    import_file(client, engine, make_ofx(buy("Loja"), REFUND))
+    categorize(engine, "Loja", "Vestuário")
+    categorize(engine, "Estorno de Loja", "Pets")
+    other = buy("Estorno de Loja", "1.00")
+
+    # The purchase of the replaced statement must not count beside the new one.
+    import_file(client, engine, make_ofx(other, REFUND, buy("Loja")), replace=True)
+
+    assert categories(engine) == ["Vestuário", "Pets", "Vestuário"]
+
+
+def test_the_preview_counts_what_is_inherited(client, engine):
+    import_file(client, engine, make_ofx(buy("Loja - Parcela 1/3")))
+    categorize(engine, "Loja - Parcela 1/3", "Vestuário")
+    content = january(REFUND, buy("Loja - Parcela 2/3"), buy("Nova", fitid="n"))
+
+    counts = preview(client, content)
+    import_file(client, engine, content, JANUARY)
+
+    assert categories(engine, JANUARY) == ["Vestuário", "Vestuário", None]
+    assert (counts["categorized_count"], counts["uncategorized_count"]) == (2, 1)
 
 
 # Replacement

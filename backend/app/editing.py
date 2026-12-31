@@ -1,12 +1,14 @@
 from collections import defaultdict
 from collections.abc import Sequence
 from dataclasses import dataclass
+from datetime import date
 
 from sqlalchemy import bindparam, delete, insert, select, update
 from sqlalchemy.orm import Session
 
 from app.database import take_write_lock
 from app.errors import ApiError, invalid_request
+from app.interpretation import Charge, Installment, first_charge
 from app.listing import find_category
 from app.models import (
     Merchant,
@@ -28,11 +30,18 @@ class _Stored:
     merchant_id: int | None
     category_id: int | None
     iof_source_id: int | None
+    fitid: str
+    amount_cents: int
+    installment_number: int | None
+    installment_count: int | None
+    card_id: int
+    month: date
 
 
 @dataclass(frozen=True, slots=True)
 class CategoryChange:
-    # Transactions whose category is now another one, IOF lines included.
+    # Transactions whose category is now another one, with the IOF lines and refunds
+    # that followed their purchase.
     changed_count: int
     # Refs of the same merchants' other purchases, left as they were.
     older_uncategorized: list[str]
@@ -44,8 +53,9 @@ def change_category(
 ) -> CategoryChange:
     """Sets or, with None, removes the category of the transactions.
 
-    The purchases' IOF lines and the merchants' memory follow. The caller owns the
-    transaction, which must be new.
+    The purchases' IOF lines and the merchants' memory follow. So do the refunds
+    without a category or with the one that their purchase had: another one was the
+    user's choice. The caller owns the transaction, which must be new.
     """
     take_write_lock(session)
     stored = _load(session)
@@ -53,10 +63,15 @@ def change_category(
     category_id = None if category is None else find_category(session, category)
 
     chosen_ids = {transaction.id for transaction in chosen}
+    followers = _following_refunds(stored, chosen_ids)
     changed = [
         transaction
         for transaction in stored
-        if (transaction.id in chosen_ids or transaction.iof_source_id in chosen_ids)
+        if (
+            transaction.id in chosen_ids
+            or transaction.iof_source_id in chosen_ids
+            or transaction.id in followers
+        )
         and transaction.category_id != category_id
     ]
     if changed:
@@ -75,7 +90,7 @@ def change_category(
         transaction
         for transaction in reversed(stored)
         if transaction.merchant_id in merchant_ids
-        and transaction.id not in chosen_ids
+        and transaction.id not in chosen_ids | followers
         and transaction.category_id != category_id
     ]
     return CategoryChange(
@@ -85,6 +100,47 @@ def change_category(
             each.ref for each in older if each.category_id is not None
         ],
     )
+
+
+def _following_refunds(stored: Sequence[_Stored], chosen_ids: set[int]) -> set[int]:
+    """The refunds, and discounts, that take the new category of a chosen purchase."""
+    purchases: defaultdict[tuple[int, str], list[_Stored]] = defaultdict(list)
+    for each in stored:
+        if each.type is TransactionType.PURCHASE and each.amount_cents > 0:
+            purchases[each.card_id, each.fitid].append(each)
+    chosen_keys = {
+        key
+        for key, theirs in purchases.items()
+        if any(each.id in chosen_ids for each in theirs)
+    }
+
+    followers = set()
+    for refund in stored:
+        key = refund.card_id, refund.fitid
+        if (
+            refund.type is not TransactionType.PURCHASE
+            or refund.amount_cents >= 0
+            or key not in chosen_keys
+        ):
+            continue
+        source = first_charge(
+            Charge(each, each.merchant_id or 0, _installment(each))
+            for each in purchases[key]
+            if each.month <= refund.month
+        )
+        if (
+            source is not None
+            and source.key.id in chosen_ids
+            and refund.category_id in (None, source.key.category_id)
+        ):
+            followers.add(refund.id)
+    return followers
+
+
+def _installment(stored: _Stored) -> Installment | None:
+    if stored.installment_number is None or stored.installment_count is None:
+        return None
+    return Installment(stored.installment_number, stored.installment_count)
 
 
 def change_tags(
@@ -164,6 +220,12 @@ def _load(session: Session) -> list[_Stored]:
             Transaction.merchant_id,
             Transaction.category_id,
             Transaction.iof_source_id,
+            Transaction.fitid,
+            Transaction.amount_cents,
+            Transaction.installment_number,
+            Transaction.installment_count,
+            Statement.card_id,
+            Statement.month,
         )
         .join(Transaction, Transaction.statement_id == Statement.id)
         .order_by(Transaction.id)

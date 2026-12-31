@@ -1,4 +1,4 @@
-from collections import Counter, defaultdict, deque
+from collections import defaultdict, deque
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 from datetime import date
@@ -9,7 +9,13 @@ from sqlalchemy.orm import Session
 
 from app.database import take_write_lock
 from app.errors import ApiError
-from app.interpretation import InterpretedTransaction, interpret_transactions
+from app.interpretation import (
+    Charge,
+    Installment,
+    InterpretedTransaction,
+    first_charge,
+    interpret_transactions,
+)
 from app.models import (
     ADJUSTMENTS_KEY,
     Card,
@@ -43,8 +49,6 @@ MONTH_NAMES = (
 
 # What makes two transactions equal: FITID, amount and description.
 type EqualityKey = tuple[str, int, str]
-# Merchant, amount, installment count and the first installment's month number.
-type FirstInstallmentKey = tuple[str, int, int, int]
 
 
 class Situation(StrEnum):
@@ -94,6 +98,18 @@ class _Planned:
     transaction: InterpretedTransaction
     category_id: int | None
     tag_ids: tuple[int, ...]
+
+
+@dataclass(frozen=True, slots=True)
+class _StoredCharge:
+    """A purchase of another statement."""
+
+    category_id: int | None
+    month: date
+
+
+# A position in the new file, or a purchase already imported.
+type _Source = int | _StoredCharge
 
 
 def suggested_month(parsed: ParsedStatement) -> date:
@@ -233,7 +249,7 @@ def _plan(
     """Decides each transaction's category and tags. Only reads the database."""
     transactions = interpret_transactions(parsed.transactions)
     kept = _match_kept(session, transactions, replaced)
-    inherited = _first_installment_categories(session, card_id, transactions, month)
+    sources = _purchase_sources(session, card_id, transactions, month, replaced)
     remembered = dict(
         session.execute(select(Merchant.name, Merchant.category_id)).all()
     )
@@ -252,10 +268,19 @@ def _plan(
         elif transaction.type is TransactionType.CREDIT_ADJUSTMENT:
             category_id = adjustments_id
         elif transaction.merchant_name is not None:
-            category_id = inherited.get(position)
-            if category_id is None:
-                category_id = remembered.get(transaction.merchant_name)
+            category_id = remembered.get(transaction.merchant_name)
         categories.append(category_id)
+
+    for position, source in sources.items():
+        if position not in kept:
+            category_id = (
+                source.category_id
+                if isinstance(source, _StoredCharge)
+                else categories[source]
+            )
+            # Without one, the merchant's memory stays.
+            if category_id is not None:
+                categories[position] = category_id
 
     # Last, because the purchase can come after its IOF in the file.
     for position, transaction in enumerate(transactions):
@@ -318,57 +343,85 @@ def _match_kept(
     return kept
 
 
-def _first_installment_categories(
+def _purchase_sources(
     session: Session,
     card_id: int,
     transactions: Sequence[InterpretedTransaction],
     month: date,
-) -> dict[int, int | None]:
-    """Maps the position of each later installment to its first one's category.
+    replaced: StoredStatement | None,
+) -> dict[int, _Source]:
+    """Maps later installments and refunds to the charge whose category they take.
 
-    The FITID and the date are not known to persist between statements, so the
-    first one is found by merchant, amount, count and month. Whatever has more
-    than one possible match, on either side, is left out.
+    That is the first installment, and for a refund, or a discount for paying early,
+    its purchase in the same or an earlier statement. The installments come first,
+    because a refund can take what one of them inherited.
     """
-    keys: dict[int, FirstInstallmentKey] = {}
+    charges: defaultdict[str, list[Charge[_Source]]] = defaultdict(list)
+    later: list[int] = []
+    refunds: list[int] = []
     for position, transaction in enumerate(transactions):
-        installment = transaction.installment
-        if (
-            transaction.merchant_name is not None
-            and installment is not None
-            and installment.number > 1
-        ):
-            keys[position] = (
-                transaction.merchant_name,
-                transaction.raw.amount_cents,
-                installment.count,
-                month_number(month) - (installment.number - 1),
-            )
-    if not keys:
+        name, installment = transaction.merchant_name, transaction.installment
+        if name is None:
+            continue
+        if transaction.raw.amount_cents > 0:
+            charges[transaction.raw.fitid].append(Charge(position, name, installment))
+            if installment is not None and installment.number > 1:
+                later.append(position)
+        elif transaction.raw.amount_cents < 0:
+            refunds.append(position)
+    if not later and not refunds:
         return {}
 
-    firsts: defaultdict[FirstInstallmentKey, list[int | None]] = defaultdict(list)
-    for name, amount_cents, count, first_month, category_id in session.execute(
+    fitids = {transactions[position].raw.fitid for position in later + refunds}
+    query = (
         select(
-            Merchant.name,
-            Transaction.amount_cents,
-            Transaction.installment_count,
-            Statement.month,
+            Transaction.fitid,
             Transaction.category_id,
+            Statement.month,
+            Merchant.name,
+            Transaction.installment_number,
+            Transaction.installment_count,
         )
         .select_from(Transaction)
         .join(Merchant, Transaction.merchant_id == Merchant.id)
         .join(Statement, Transaction.statement_id == Statement.id)
-        .where(Statement.card_id == card_id, Transaction.installment_number == 1)
-    ):
-        firsts[name, amount_cents, count, month_number(first_month)].append(category_id)
+        .where(Statement.card_id == card_id, Transaction.amount_cents > 0)
+    )
+    if replaced is not None:
+        # Its purchases are the ones in the file, or no longer exist.
+        query = query.where(Statement.id != replaced.id)
+    # The FITIDs are compared here: a file can have more than a query accepts.
+    for fitid, category_id, stored_month, name, number, count in session.execute(query):
+        if fitid in fitids:
+            charges[fitid].append(
+                Charge(
+                    _StoredCharge(category_id, stored_month),
+                    name,
+                    None if number is None else Installment(number, count),
+                )
+            )
 
-    claims = Counter(keys.values())
-    return {
-        position: firsts[key][0]
-        for position, key in keys.items()
-        if claims[key] == 1 and len(firsts.get(key, ())) == 1
+    firsts = {fitid: first_charge(charges[fitid]) for fitid in fitids}
+    purchases = {
+        fitid: first_charge(
+            charge
+            for charge in charges[fitid]
+            if not isinstance(charge.key, _StoredCharge) or charge.key.month <= month
+        )
+        for fitid in fitids
     }
+    sources: dict[int, _Source] = {}
+    for position in later:
+        first = firsts[transactions[position].raw.fitid]
+        if first is not None and first.installment is not None:
+            # Without the first one, the others have nothing to inherit.
+            if first.installment.number == 1:
+                sources[position] = first.key
+    for position in refunds:
+        purchase = purchases[transactions[position].raw.fitid]
+        if purchase is not None:
+            sources[position] = purchase.key
+    return sources
 
 
 def _store(

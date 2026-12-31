@@ -39,6 +39,7 @@ Fica para depois: entradas, salários e rendas (V2); mais cartões (V2); orçame
 - Lista inicial, editável: Alimentação, Mercado, Transporte, Moradia e casa, Saúde e beleza, Vestuário, Lazer e viagem, Assinaturas e software, Educação, Pets, Presentes, Outros, Ajustes.
 - Estabelecimento já categorizado recebe a mesma categoria nas próximas importações.
 - Mudança de categoria de um estabelecimento só altera lançamentos antigos se o usuário pedir.
+- Estornos e descontos por antecipação herdam a categoria da compra, quando ela é identificada.
 
 ### Parcelas
 
@@ -83,4 +84,4 @@ Uma fatura fechada real foi analisada. O período, a contagem e o total dela fic
 - Várias parcelas têm a data do início do período, não a da compra original.
 - Valores: gravar em centavos inteiros. Gastos são negativos no arquivo.
 
-Não verificado: se o `FITID` e a descrição das parcelas se mantêm entre faturas. Uma segunda fatura responde isso.
+O `FITID` e a descrição das parcelas se mantêm entre faturas; só muda o número da parcela. O valor da primeira pode diferir das outras em centavos, e parcelas antecipadas aparecem juntas na mesma fatura.
