@@ -7,8 +7,8 @@ from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
-from mcp import Client
-from sqlalchemy import Engine
+from mcp import Client, MCPError
+from sqlalchemy import Engine, event
 
 from app import serve
 from app.main import app
@@ -125,6 +125,37 @@ def test_each_tool_says_whether_it_changes_what_exists(agent):
 def test_no_tool_shows_a_database_id(agent):
     for name, tool in agent.tools().items():
         assert '"id"' not in str(tool.output_schema).replace("'", '"'), name
+
+
+def test_a_wrong_argument_is_refused_instead_of_ignored(agent, client, engine):
+    """Without its filter, a total would be of everything."""
+    import_file(client, make_ofx(CLOUD))
+    [cloud] = short_refs(client, "Cloud")
+    before = dump(engine)
+
+    for tool, arguments, wrong in (
+        ("summarize_spending", {"group_by": "month", "month": JANUARY}, "month"),
+        ("list_transactions", {"from_month": JANUARY}, "from_month"),
+        ("edit_tags", {"refs": [cloud], "add": ["a"], "removed": ["b"]}, "removed"),
+    ):
+        assert f"invalid_arguments: {wrong}." in agent.refused(tool, **arguments)
+
+    assert dump(engine) == before
+    for name, tool in agent.tools().items():
+        assert tool.input_schema["additionalProperties"] is False, name
+
+
+def test_there_is_no_stream_to_keep_open(engine):
+    """It would delay the end of `make run`."""
+
+    async def listen():
+        async with Client(build_mcp_server(engine)) as client:
+            with pytest.raises(MCPError, match="Method not found"):
+                async with asyncio.timeout(5):
+                    async with client.listen(tools_list_changed=True):
+                        pass
+
+    asyncio.run(listen())
 
 
 # Reading
@@ -374,7 +405,7 @@ def test_sets_several_categories_at_once(agent, client, engine):
         ],
     )
 
-    assert [each["changed_count"] for each in result["results"]] == [2, 1]
+    assert result == {"changed_counts": [2, 1], "older": []}
     assert set(categories(client).values()) == {"Educação", "Vestuário"}
     assert remembered(engine) == {"Cloud": "Educação", "Loja": "Vestuário"}
 
@@ -434,15 +465,88 @@ def test_other_transactions_are_listed_and_left_as_they_were(agent, client):
         ],
     )
 
-    # What this same request changes is not a question to the user.
-    for each in result["results"]:
-        assert each["older_uncategorized"] == [third]
-        assert each["older_other_category"] == []
+    # What this same request changes is not a question to the user, and the category
+    # is the one that the next imports will get.
+    assert result["older"] == [
+        {
+            "merchant": "Loja",
+            "category": "Presentes",
+            "uncategorized": [third],
+            "other_category": [],
+        }
+    ]
     assert [each["category"] for each in listing(client)["transactions"]] == [
         "Outros",
         "Presentes",
         None,
     ]
+
+
+@pytest.mark.parametrize("refund_first", [True, False])
+@pytest.mark.parametrize("chosen", ["Outros", None])
+def test_a_refund_in_the_request_gets_what_was_asked(
+    agent, client, refund_first, chosen
+):
+    """Otherwise it would follow its purchase, in one order and not in the other."""
+    import_file(
+        client,
+        make_ofx(buy("Loja", "-50.00", "l"), buy("Estorno Loja", "50.00", "l")),
+    )
+    purchase, refund = short_refs(client, "Loja", "Estorno Loja")
+    agent(
+        "set_categories", changes=[{"refs": [purchase, refund], "category": "Outros"}]
+    )
+    changes = [
+        {"refs": [refund], "category": chosen},
+        {"refs": [purchase], "category": "Presentes"},
+    ]
+
+    agent("set_categories", changes=changes if refund_first else changes[::-1])
+
+    assert categories(client) == {"Loja": "Presentes", "Estorno Loja": chosen}
+
+
+def test_a_refund_that_followed_is_not_a_question(agent, client):
+    """Its merchant is in the request too, but this same request changed it."""
+    import_file(
+        client,
+        make_ofx(
+            buy("Loja", "-50.00", "l"),
+            buy("Loja", "50.00", "l"),
+            buy("Loja", "-3.00", "other"),
+        ),
+    )
+    lines = {
+        each["amount_cents"]: each["ref"] for each in listing(client)["transactions"]
+    }
+
+    result = agent(
+        "set_categories",
+        changes=[
+            {"refs": [short(lines[5000])], "category": "Presentes"},
+            {"refs": [short(lines[300])], "category": "Outros"},
+        ],
+    )
+
+    assert result == {"changed_counts": [2, 1], "older": []}
+
+
+def test_edits_take_the_lock_before_reading(agent, client, engine):
+    import_file(client, make_ofx(CLOUD))
+    [cloud] = short_refs(client, "Cloud")
+    statements: list[str] = []
+
+    @event.listens_for(engine, "before_cursor_execute")
+    def note(_connection, _cursor, statement, *_rest):
+        statements.append(statement)
+
+    for tool, arguments in (
+        ("set_categories", {"changes": [{"refs": [cloud], "category": "Outros"}]}),
+        ("edit_tags", {"refs": [cloud], "add": ["a"]}),
+    ):
+        statements.clear()
+        agent(tool, **arguments)
+        assert statements[0].startswith("UPDATE cards")
 
 
 def test_adds_and_removes_tags(agent, client):
@@ -562,6 +666,8 @@ def test_answers_on_the_same_address_as_the_page(http):
 
     assert response.status_code == 200, response.text
     assert response.headers["content-type"] == "application/json"
+    # The page's rule is not for it.
+    assert response.headers.get("cache-control") != "no-cache"
     assert response.json()["result"]["structuredContent"] == {"statements": []}
 
 

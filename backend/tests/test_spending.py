@@ -22,6 +22,7 @@ from tests.test_transactions import (
     january,
     listing,
     refs,
+    run,
     set_category,
     set_tags,
 )
@@ -140,6 +141,27 @@ def test_the_groups_add_up_to_the_statement_screen(client, summary, group_by, fi
             sum(each["transaction_count"] for each in answer["groups"])
             == (answer["transaction_count"])
         )
+
+
+@pytest.mark.parametrize("group_by", GROUPS)
+def test_only_the_lines_that_match_count(engine, client, summary, group_by):
+    """An IOF can have another category than its purchase."""
+    run(
+        engine,
+        "UPDATE transactions SET category_id = NULL "
+        "WHERE type = 'iof' AND iof_source_id IS NOT NULL",
+    )
+
+    for filters, cents, count in (
+        ({"category": "Educação"}, 1965, 2),
+        ({"search": "cloud", "uncategorized": True}, 35, 1),
+    ):
+        answer = summary(group_by=group_by, **filters)
+
+        assert listing(client, **filters)["total_cents"] == cents
+        assert answer["total_cents"] == cents
+        assert sum(total for _, total, _ in rows(answer)) == cents
+        assert sum(number for *_, number in rows(answer)) == count
 
 
 def test_says_which_months_have_no_statement(summary):

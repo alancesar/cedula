@@ -10,12 +10,13 @@ from contextlib import asynccontextmanager, contextmanager
 from dataclasses import asdict
 from datetime import date
 from pathlib import Path
-from typing import Annotated
+from typing import Annotated, Any
 
 from mcp.server import MCPServer
+from mcp.server.mcpserver import Context
 from mcp.server.mcpserver.exceptions import ToolError
 from mcp.server.transport_security import TransportSecuritySettings
-from mcp.types import ToolAnnotations
+from mcp.types import CallToolResult, InputRequiredResult, Tool, ToolAnnotations
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 from sqlalchemy import Engine
 from sqlalchemy.exc import IntegrityError, OperationalError
@@ -25,7 +26,7 @@ from starlette.types import ASGIApp, Receive, Scope, Send
 from app.analysis import Analysis, analyze
 from app.categories import Named, create_category, rename_category
 from app.database import take_write_lock
-from app.editing import change_category, change_tags
+from app.editing import OlderTransaction, change_categories, change_tags
 from app.errors import ApiError, invalid_request, known_database_error
 from app.importing import (
     Situation,
@@ -65,7 +66,7 @@ Payments of the card are in no total.
 - Category, tag and merchant names must match exactly. Get them from list_names.
 - IOF lines follow their purchase and cannot be edited: edit the purchase.
 - Setting a category also makes the app remember it for the merchant's next imports. \
-The merchant's other transactions stay as they were and come back as "older" refs: \
+The merchant's other transactions stay as they were and come back in `older`: \
 ask the user before changing those too.
 - To import a statement, save the file to this computer, call preview_statement, tell \
 the user what it says, and then call import_statement. Never retype the file. \
@@ -158,30 +159,61 @@ class CategoryChangeRequest(BaseModel):
     ]
 
 
-class CategoryChangeResult(BaseModel):
-    # With the IOF lines and refunds that followed their purchase.
-    changed_count: int
-    older_uncategorized: list[str]
-    older_other_category: list[str]
+class OlderOfMerchant(BaseModel):
+    merchant: str
+    # What its next imports will get.
+    category: str | None
+    # Refs of its other transactions, whose category is not that one.
+    uncategorized: list[str]
+    other_category: list[str]
 
 
 class CategoryChangeResults(BaseModel):
-    # In the order of the changes.
-    results: list[CategoryChangeResult]
+    # In the order of the changes, with the IOF lines and refunds that followed.
+    changed_counts: list[int]
+    older: list[OlderOfMerchant]
 
 
 class TagsChangeResult(BaseModel):
     changed_count: int
 
 
+class StrictServer(MCPServer):
+    """Refuses unknown arguments, which the SDK ignores.
+
+    A filter with the wrong name would give the total of everything.
+    """
+
+    async def list_tools(self) -> list[Tool]:
+        tools = await super().list_tools()
+        for tool in tools:
+            tool.input_schema = {**tool.input_schema, "additionalProperties": False}
+        return tools
+
+    async def call_tool(
+        self, name: str, arguments: dict[str, Any], context: Context | None = None
+    ) -> CallToolResult | InputRequiredResult:
+        for tool in await super().list_tools():
+            accepted = tool.input_schema.get("properties", {})
+            unknown = arguments.keys() - accepted.keys()
+            if tool.name == name and unknown:
+                raise ToolError(
+                    f"invalid_arguments: {', '.join(sorted(unknown))}. "
+                    f"{name} accepts: {', '.join(accepted) or 'nothing'}."
+                )
+        return await super().call_tool(name, arguments, context)
+
+
 def build_mcp_server(engine: Engine) -> MCPServer:
-    server = MCPServer(
+    server = StrictServer(
         "cedula",
         title="Cédula",
         instructions=INSTRUCTIONS,
         # Otherwise the SDK sets up the root logger, at a level where it writes the
         # refusals, and those can name merchants.
         log_level=None,
+        # The tools never change, and this would be a stream that stays open.
+        subscriptions=False,
     )
 
     @server.tool(annotations=READ)
@@ -355,27 +387,20 @@ def build_mcp_server(engine: Engine) -> MCPServer:
         stored or none is.
 
         Each merchant's next imports will get the last category set here. IOF lines
-        and refunds follow their purchase. older_uncategorized and
-        older_other_category are refs of the same merchants' other transactions, left
-        as they were: ask the user before changing them.
+        and refunds follow their purchase, unless the request has them too. older has
+        the refs of the same merchants' other transactions, left as they were: ask the
+        user before changing them.
         """
         with _transaction(engine) as session:
-            asked = [ref for change in changes for ref in change.refs]
-            _refuse_repeated(asked)
+            _refuse_repeated([ref for change in changes for ref in change.refs])
             take_write_lock(session)
-            results = []
-            for change in changes:
-                done = change_category(
-                    session, expand_refs(session, change.refs), change.category
-                )
-                results.append(
-                    CategoryChangeResult(
-                        changed_count=done.changed_count,
-                        older_uncategorized=_without(done.older_uncategorized, asked),
-                        older_other_category=_without(done.older_other_category, asked),
-                    )
-                )
-            return CategoryChangeResults(results=results)
+            done = change_categories(
+                session,
+                [(expand_refs(session, each.refs), each.category) for each in changes],
+            )
+            return CategoryChangeResults(
+                changed_counts=done.changed_counts, older=_by_merchant(done.older)
+            )
 
     @server.tool(annotations=CHANGE)
     def edit_tags(
@@ -505,7 +530,20 @@ def _refuse_repeated(refs: Sequence[str]) -> None:
         )
 
 
-def _without(refs: Iterable[str], asked: Sequence[str]) -> list[str]:
-    """What this request does not change itself, as short refs."""
-    known = set(asked)
-    return [ref for ref in map(short_ref, refs) if ref not in known]
+def _by_merchant(older: Iterable[OlderTransaction]) -> list[OlderOfMerchant]:
+    found: dict[str, OlderOfMerchant] = {}
+    for each in older:
+        merchant = found.setdefault(
+            each.merchant,
+            OlderOfMerchant(
+                merchant=each.merchant,
+                category=each.remembered,
+                uncategorized=[],
+                other_category=[],
+            ),
+        )
+        refs = (
+            merchant.uncategorized if each.is_uncategorized else merchant.other_category
+        )
+        refs.append(short_ref(each.ref))
+    return list(found.values())
