@@ -15,7 +15,7 @@ export function PageTitle({
   isHidden?: boolean
 }) {
   useEffect(() => {
-    document.title = `${children} · Finance`
+    document.title = `${children} · Cédula`
   }, [children])
 
   return (

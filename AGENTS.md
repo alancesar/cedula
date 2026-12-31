@@ -1,4 +1,4 @@
-# Finance
+# Cédula
 
 Local web app that shows where the credit card money went. Every month the user
 exports the closed Nubank statement as OFX, uploads it, categorizes the
@@ -30,7 +30,7 @@ user, no authentication.
 ## Rules
 
 - **Real statements are private.** Never open, search for, copy or commit `.ofx`
-  files or the contents of `backend/finance.db`. Tests use invented data, built
+  files or the contents of `backend/cedula.db`. Tests use invented data, built
   in memory. If the real file must settle a question, give the user a command
   that prints only counts or masked text. This includes `ROADMAP.md` item 16.
   - Exception, approved by the user: the statement in `data/` may be passed to the

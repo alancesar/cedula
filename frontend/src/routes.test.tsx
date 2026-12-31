@@ -69,7 +69,7 @@ describe.each(screens)('endereço $path', ({ path, title, current, upload }) => 
     const headings = screen.getAllByRole('heading', { level: 1 })
     expect(headings.map((heading) => heading.textContent)).toEqual([title])
     expect(within(screen.getByRole('main')).getByRole('heading', { level: 1 })).toBeTruthy()
-    expect(document.title).toBe(`${title} · Finance`)
+    expect(document.title).toBe(`${title} · Cédula`)
     expect(screen.getByRole('main', { name: title })).toBeTruthy()
   })
 
@@ -82,7 +82,7 @@ describe.each(screens)('endereço $path', ({ path, title, current, upload }) => 
   test(upload ? 'mostra "Enviar fatura"' : 'esconde "Enviar fatura"', () => {
     open(path)
 
-    expect(screen.getByRole('banner')).toBeTruthy()
+    expect(within(screen.getByRole('banner')).getByText('Cédula')).toBeTruthy()
     expect(uploadLink() !== null).toBe(upload)
   })
 })
@@ -99,7 +99,7 @@ test('o cabeçalho leva a todas as páginas', () => {
     fireEvent.click(within(nav).getByRole('link', { name }))
     expect(router.state.location.pathname).toBe(path)
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe(name)
-    expect(document.title).toBe(`${name} · Finance`)
+    expect(document.title).toBe(`${name} · Cédula`)
     expect(currentLinks()).toEqual([name])
   }
 
@@ -247,11 +247,11 @@ test('uma página que quebra mostra o erro, com o título certo, e deixa sair de
   ])
 
   expect(screen.getByRole('alert').textContent).toContain('Algo deu errado')
-  expect(document.title).toBe('Algo deu errado · Finance')
+  expect(document.title).toBe('Algo deu errado · Cédula')
   expect(screen.getByRole('main', { name: 'Algo deu errado' })).toBeTruthy()
 
   fireEvent.click(screen.getByRole('link', { name: 'Extrato' }))
   expect(screen.queryByRole('alert')).toBeNull()
-  expect(document.title).toBe('Extrato · Finance')
+  expect(document.title).toBe('Extrato · Cédula')
   expect(screen.getByRole('main', { name: 'Extrato' })).toBeTruthy()
 })

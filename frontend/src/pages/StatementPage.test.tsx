@@ -172,7 +172,7 @@ describe('fatura', () => {
     expect(within(strip()).getByText('R$ 302,29')).toBeTruthy()
     expect(within(strip()).getByText('7 lançamentos')).toBeTruthy()
     expect(within(strip()).getByText('1 fora do total')).toBeTruthy()
-    expect(document.title).toBe('Extrato · Finance')
+    expect(document.title).toBe('Extrato · Cédula')
     expect(screen.getByRole('main', { name: 'Extrato' })).toBeTruthy()
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Extrato')
   })

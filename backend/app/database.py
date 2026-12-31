@@ -9,11 +9,11 @@ from sqlalchemy.orm import Session
 
 from app.models import Card
 
-DEFAULT_DATABASE_PATH = Path(__file__).resolve().parents[1] / "finance.db"
+DEFAULT_DATABASE_PATH = Path(__file__).resolve().parents[1] / "cedula.db"
 
 
 def database_url() -> str:
-    return os.environ.get("FINANCE_DATABASE_URL", f"sqlite:///{DEFAULT_DATABASE_PATH}")
+    return os.environ.get("CEDULA_DATABASE_URL", f"sqlite:///{DEFAULT_DATABASE_PATH}")
 
 
 def create_db_engine(url: str, *, enforce_foreign_keys: bool = True) -> Engine:
