@@ -345,6 +345,32 @@ def test_ctrl_c_does_not_wait_for_open_connections(running: Running):
     assert running.process.returncode == 0
 
 
+def test_says_it_ended_even_when_started_with_ctrl_c_ignored(build: Path):
+    """A shell script starts its background commands this way."""
+    code = python(f"run({(port := free_port())}, Path({str(build)!r}))")[-1]
+    ignore = "import signal; signal.signal(signal.SIGINT, signal.SIG_IGN); "
+    process = subprocess.Popen(
+        [sys.executable, "-W", "error", "-c", ignore + code],
+        cwd=BACKEND,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.STDOUT,
+        text=True,
+    )
+    deadline = threading.Timer(30, process.kill)
+    deadline.start()
+    try:
+        assert process.stdout is not None
+        assert f":{port} " in process.stdout.readline()
+        process.send_signal(signal.SIGINT)
+        output, _ = process.communicate(timeout=20)
+    finally:
+        deadline.cancel()
+        process.kill()
+        process.communicate()
+
+    assert (process.returncode, output) == (0, "Cédula encerrada.\n")
+
+
 def test_ctrl_c_gives_up_on_an_unfinished_upload(running: Running):
     with running.connect() as upload:
         upload.sendall(

@@ -133,8 +133,10 @@ def run(port: int = PORT, build: Path = BUILD) -> None:
         with server:
             Server(config).run(sockets=[server])
     except KeyboardInterrupt:
-        # uvicorn has already shut down; it repeats the signal afterwards.
-        print("Cédula encerrada.", flush=True)
+        # uvicorn has already shut down; it repeats the signal afterwards, unless
+        # the command was started with Ctrl+C ignored.
+        pass
+    print("Cédula encerrada.", flush=True)
 
 
 if __name__ == "__main__":
