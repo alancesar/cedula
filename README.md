@@ -92,6 +92,17 @@ make install
 make run
 ```
 
+## Mudar a pasta de lugar
+
+Se você renomear ou mover a pasta do projeto, o ambiente do Python continua
+apontando para o caminho antigo, e `make run` falha com `Failed to spawn`. Seus
+dados não são afetados. Na pasta do projeto, recrie o ambiente:
+
+```sh
+uv venv --clear backend/.venv
+make install
+```
+
 ## Desenvolvimento
 
 `make dev` inicia a API e a página com recarga automática, em
