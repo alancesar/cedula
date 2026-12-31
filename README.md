@@ -54,7 +54,7 @@ pagamento.
 
 ## Seus dados
 
-Tudo fica em um arquivo, `backend/cedula.db`, que o Git ignora. A aplicação não
+Tudo fica em um arquivo, `data/cedula.db`, que o Git ignora. A aplicação não
 envia seus dados para lugar nenhum. O arquivo não é cifrado: quem tem acesso à sua
 conta neste computador consegue lê-lo.
 
@@ -66,10 +66,10 @@ Encerre a aplicação com Ctrl+C antes de copiar: uma cópia feita durante uma
 gravação pode sair corrompida. Depois, na pasta do projeto:
 
 ```sh
-cp backend/cedula.db ~/cedula-backup.db
+cp data/cedula.db ~/cedula-backup.db
 ```
 
-Se existir um arquivo `backend/cedula.db-journal`, a última gravação foi
+Se existir um arquivo `data/cedula.db-journal`, a última gravação foi
 interrompida: rode `make run`, encerre e só então copie.
 
 ### Restauração
@@ -77,8 +77,8 @@ interrompida: rode `make run`, encerre e só então copie.
 Com a aplicação encerrada. Isto substitui os dados atuais:
 
 ```sh
-rm -f backend/cedula.db-journal
-cp ~/cedula-backup.db backend/cedula.db
+rm -f data/cedula.db-journal
+cp ~/cedula-backup.db data/cedula.db
 make run
 ```
 
@@ -90,6 +90,17 @@ Encerre a aplicação, faça um backup e rode:
 git pull
 make install
 make run
+```
+
+## Mudar a pasta de lugar
+
+Se você renomear ou mover a pasta do projeto, o ambiente do Python continua
+apontando para o caminho antigo, e `make run` falha com `Failed to spawn`. Seus
+dados não são afetados. Na pasta do projeto, recrie o ambiente:
+
+```sh
+uv venv --clear backend/.venv
+make install
 ```
 
 ## Desenvolvimento

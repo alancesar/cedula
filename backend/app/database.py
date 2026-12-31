@@ -9,7 +9,7 @@ from sqlalchemy.orm import Session
 
 from app.models import Card
 
-DEFAULT_DATABASE_PATH = Path(__file__).resolve().parents[1] / "cedula.db"
+DEFAULT_DATABASE_PATH = Path(__file__).resolve().parents[2] / "data" / "cedula.db"
 
 
 def database_url() -> str:
@@ -19,6 +19,10 @@ def database_url() -> str:
 def create_db_engine(url: str, *, enforce_foreign_keys: bool = True) -> Engine:
     if make_url(url).get_backend_name() != "sqlite":
         return create_engine(url, hide_parameters=True)
+
+    if make_url(url).database == str(DEFAULT_DATABASE_PATH):
+        # Git ignores this folder, and SQLite does not create it.
+        DEFAULT_DATABASE_PATH.parent.mkdir(exist_ok=True)
 
     # Without autocommit=False, sqlite3 leaves CREATE TABLE out of the transaction.
     # Error messages carry the parameters by default: statement data in the logs.
