@@ -102,3 +102,7 @@ make run
 - [RESUMO.md](RESUMO.md): especificação
 - [ROADMAP.md](ROADMAP.md): ordem do trabalho e decisões de produto
 - [docs/decisions.md](docs/decisions.md): decisões técnicas e seus motivos
+
+## Licença
+
+[MIT](LICENSE): você pode usar, modificar e distribuir, mantendo o aviso de autoria.
