@@ -658,6 +658,28 @@ def test_a_refund_does_not_follow_the_purchase_of_another_card(client, engine):
     assert categories(client, month=JANUARY) == {"Estorno de Loja": None}
 
 
+def test_a_refund_of_installments_of_two_merchants_follows_none(client):
+    first, second = shop("Loja - Parcela 1/3"), shop("Outra - Parcela 2/3")
+    import_file(client, make_ofx(first, second, REFUND))
+
+    result = set_category(client, refs(client, "Loja - Parcela 1/3"), "Pets")
+
+    assert result["changed_count"] == 1
+    assert categories(client)["Estorno de Loja"] is None
+
+
+def test_a_later_installment_is_asked_about_instead_of_following(client):
+    first, second = shop("Loja - Parcela 1/3"), shop("Loja - Parcela 2/3")
+    import_file(client, make_ofx(first, second))
+    [low, high] = refs(client, "Loja - Parcela 1/3", "Loja - Parcela 2/3")
+
+    assert set_category(client, [low], "Pets") == {
+        "changed_count": 1,
+        "older": {"uncategorized": [high], "other_category": []},
+    }
+    assert categories(client)["Loja - Parcela 2/3"] is None
+
+
 def test_a_refund_does_not_follow_a_later_purchase(client):
     import_file(client, make_ofx(REFUND))
     import_file(client, january(shop()), JANUARY)

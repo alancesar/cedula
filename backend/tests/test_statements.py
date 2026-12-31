@@ -650,6 +650,15 @@ def test_an_earlier_refund_does_not_make_the_purchase_ambiguous(client, engine):
     assert categories(engine, JANUARY) == ["Vestuário"]
 
 
+def test_a_zero_amount_is_not_a_refund(client, engine):
+    import_file(client, engine, make_ofx(buy("Loja")))
+    categorize(engine, "Loja", "Vestuário")
+
+    import_file(client, engine, january(buy("Estorno de Loja", "0.00")), JANUARY)
+
+    assert categories(engine, JANUARY) == [None]
+
+
 def test_a_refund_ignores_a_purchase_of_a_later_statement(client, engine):
     import_file(client, engine, january(buy("Loja")), JANUARY)
     categorize(engine, "Loja", "Vestuário")
