@@ -783,8 +783,13 @@ describe('escolher e soltar', () => {
   })
 
   test.each([
-    ['vários arquivos', [ofx('a.ofx'), ofx('b.ofx')], false, 'Solte um arquivo por vez.'],
     ['uma pasta', [ofx('pasta')], true, 'Isso é uma pasta. Solte o arquivo OFX.'],
+    [
+      'uma pasta entre os arquivos',
+      [ofx('a.ofx'), ofx('pasta')],
+      true,
+      'Há uma pasta entre os arquivos. Solte só os arquivos OFX.',
+    ],
   ])('recusa %s e mantém a prévia', async (_name, files, folder, text) => {
     open()
     await pickAndPreview()
@@ -794,6 +799,27 @@ describe('escolher e soltar', () => {
     expect(calls).toHaveLength(1)
     fireEvent.click(button('Importar fatura'))
     expect(imports()).toHaveLength(1)
+  })
+
+  test('vários arquivos trocam a prévia pela lista, sem importar', async () => {
+    open()
+    await pickAndPreview()
+    await drag('drop', [ofx('a.ofx', 'a'), ofx('b.ofx', 'b')])
+
+    expect(screen.getAllByRole('rowheader')).toHaveLength(2)
+    expect(calls.slice(1).map(({ path, body }) => [path, body])).toEqual([
+      ['/api/statements/preview', 'a'],
+      ['/api/statements/preview', 'b'],
+    ])
+  })
+
+  test('durante a importação, vários arquivos não tomam o lugar dela', async () => {
+    open()
+    await pickAndPreview()
+    fireEvent.click(button('Importar fatura'))
+    await drag('drop', [ofx('a.ofx'), ofx('b.ofx')])
+    expect(button('Importando…')).toBeTruthy()
+    expect(calls).toHaveLength(2)
   })
 
   test('recusa um arquivo grande demais sem enviar', async () => {

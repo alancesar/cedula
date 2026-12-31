@@ -1,24 +1,24 @@
 /**
- * Takes a file from Análise to Upload. Only its key goes in the history entry, so
- * neither reload nor Back and Forward can bring an old file back: the file is in
- * memory, and is released as soon as Upload opens.
+ * Takes files from Análise to Upload. Only their key goes in the history entry, so
+ * neither reload nor Back and Forward can bring old files back: they are in memory,
+ * and are released as soon as Upload opens.
  */
-let held: { key: string; file: File } | null = null
+let held: { key: string; files: File[] } | null = null
 
 type HandoverState = { handover: string }
 
 /** Returns the state for the navigation to Upload. */
-export function handOver(file: File): HandoverState {
-  held = { key: crypto.randomUUID(), file }
+export function handOver(files: File[]): HandoverState {
+  held = { key: crypto.randomUUID(), files }
   return { handover: held.key }
 }
 
-/** The file that this history entry brings, if it was not released yet. */
-export function peekFile(state: unknown): File | null {
+/** The files that this history entry brings, if they were not released yet. */
+export function peekFiles(state: unknown): File[] {
   const key = (state as Partial<HandoverState> | null)?.handover
-  return held !== null && held.key === key ? held.file : null
+  return held !== null && held.key === key ? held.files : []
 }
 
-export function releaseFile() {
+export function releaseFiles() {
   held = null
 }

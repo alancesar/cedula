@@ -1,6 +1,6 @@
 # Roadmap da V1
 
-Atualizado em 31/12/2026. Estado: desenho das telas pronto, esqueleto do projeto, modelo do banco, leitura do OFX, interpretação dos lançamentos, importação pela API, estrutura visual das páginas, componentes da Cédula, tela de Upload, API de lançamentos, tela do Extrato, com consulta e categorização, tela de Categorias, cálculo da análise pela API, tela de Análise, execução com um comando e validação com as faturas reais prontos (itens 1 a 16).
+Atualizado em 31/12/2026. Estado: desenho das telas pronto, esqueleto do projeto, modelo do banco, leitura do OFX, interpretação dos lançamentos, importação pela API, estrutura visual das páginas, componentes da Cédula, tela de Upload, API de lançamentos, tela do Extrato, com consulta e categorização, tela de Categorias, cálculo da análise pela API, tela de Análise, execução com um comando e validação com as faturas reais prontos (itens 1 a 16), e envio de várias faturas de uma vez (item 17).
 
 ## Como usar este arquivo
 
@@ -176,6 +176,13 @@ São decorativos: `aria-hidden` no SVG, e o total continua como texto de verdade
   - Com uma segunda fatura, responder o que o resumo deixou em aberto: se o `FITID` e a descrição das parcelas se mantêm entre faturas.
   - Resposta: as parcelas de uma compra mantêm o `FITID`. As seguintes passam a herdar a categoria da primeira por ele, e estornos e descontos por antecipação, a da compra.
   - Pronto quando: os números batem com a fatura do Nubank e o `RESUMO.md` registra a resposta.
+
+## Depois da V1
+
+- [x] **17. Enviar várias faturas de uma vez** (Blocked by: 8)
+  - Escolher ou soltar vários arquivos, no Upload e na Análise vazia, conferir em uma lista e importar com um clique. Com um arquivo só, a tela não muda.
+  - Cada substituição é marcada na sua linha. Arquivos idênticos ou do mesmo mês não são resolvidos em silêncio.
+  - Pronto quando: um lote com faturas novas, repetidas, inválidas e a substituir importa só o que foi confirmado.
 
 ## Fora da V1
 

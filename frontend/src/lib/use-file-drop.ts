@@ -2,14 +2,18 @@ import { useEffect, useEffectEvent, useState } from 'react'
 
 export type DroppedFiles = { files: File[]; hasFolder: boolean }
 
-/** The file dropped, or why there is not exactly one. Null when nothing came. */
-export function singleFile({
+/** The files dropped, or why they cannot be used. */
+export function droppedFiles({
   files,
   hasFolder,
-}: DroppedFiles): { file: File } | { problem: string } | null {
-  if (files.length > 1) return { problem: 'Solte um arquivo por vez.' }
-  if (hasFolder) return { problem: 'Isso é uma pasta. Solte o arquivo OFX.' }
-  return files.length === 1 ? { file: files[0] } : null
+}: DroppedFiles): { files: File[] } | { problem: string } {
+  if (!hasFolder) return { files }
+  return {
+    problem:
+      files.length > 1
+        ? 'Há uma pasta entre os arquivos. Solte só os arquivos OFX.'
+        : 'Isso é uma pasta. Solte o arquivo OFX.',
+  }
 }
 
 /**

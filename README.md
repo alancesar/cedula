@@ -93,7 +93,8 @@ novo.
 ### Primeiro uso
 
 1. Tenha o arquivo da fatura **fechada**, em OFX.
-2. Em **Enviar fatura**, escolha o arquivo, confira o mês sugerido e importe.
+2. Em **Enviar fatura**, escolha o arquivo, confira o mês sugerido e importe. Dá
+   para escolher várias faturas de uma vez e conferir todas em uma lista.
 3. No **Extrato**, dê uma categoria a cada lançamento e, se quiser, tags. Nas
    próximas faturas, os estabelecimentos já categorizados vêm preenchidos.
 4. Na **Análise**, veja o mês por categoria, a evolução e os maiores

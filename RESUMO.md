@@ -53,7 +53,7 @@ Fica para depois: entradas, salários e rendas (V2); mais cartões (V2); orçame
 
 ## Telas (para o Paper)
 
-1. **Upload**: escolha do arquivo, mês sugerido, confirmação, aviso de duplicado ou de substituição.
+1. **Upload**: escolha de um ou mais arquivos, mês sugerido, confirmação, aviso de duplicado ou de substituição. Com vários, uma lista única; cada substituição é marcada na sua linha.
 2. **Extrato**: tabela como a fatura, com filtros, edição de categoria e tags (individual e em lote) e IOF agrupado.
 3. **Análise**: distribuição do mês por categoria e evolução mês a mês, com filtros por estabelecimento, categoria e tag.
 4. **Categorias**: criar, renomear e remover.

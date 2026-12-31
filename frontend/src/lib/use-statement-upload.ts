@@ -6,24 +6,25 @@ import {
   previewStatement,
   type StatementPreview,
 } from '@/lib/statements-api'
-import { singleFile, type DroppedFiles } from '@/lib/use-file-drop'
-
-/** Same limit and text as the API, which would only refuse after the upload. */
-const maxFileBytes = 5 * 1024 * 1024
-const fileTooLarge = 'O arquivo passa do limite de 5 MB.'
+import {
+  fileTooLarge,
+  fileUnreadable,
+  isConflict,
+  maxFileBytes,
+  previewFailure,
+  unconfirmed,
+  wasStored,
+  type Failure,
+  type LostImport,
+  type Recheck,
+} from '@/lib/upload-rules'
+import { droppedFiles, type DroppedFiles } from '@/lib/use-file-drop'
 
 type Selection = {
   name: string
   /** Read once, so that what is imported is exactly what was previewed. */
   content: ArrayBuffer
 }
-
-/** What the user can do about a failure. */
-export type Recovery = 'retry' | 'choose-file' | 'verify'
-export type Failure = { title: string; text: string; recovery: Recovery }
-
-/** Why the preview on screen is not the first one for this file. */
-export type Recheck = 'changed' | 'not-imported'
 
 export type Upload =
   | { phase: 'empty' }
@@ -40,13 +41,13 @@ type Request = {
   selection: Selection
   /** Null asks for the suggested one. */
   month: string | null
-  /** An import of this file whose answer was lost: it may have been stored. */
-  lostImport: { month: string; replaced: boolean } | null
+  lostImport: LostImport | null
 }
 
 const empty: Upload = { phase: 'empty' }
 
-export function useStatementUpload() {
+/** One file at a time. Several go to `onSeveral`, unless one is being imported. */
+export function useStatementUpload(onSeveral: (files: File[]) => void) {
   const queryClient = useQueryClient()
   const [upload, setUpload] = useState<Upload>(empty)
   const [fileProblem, setFileProblem] = useState<string | null>(null)
@@ -79,7 +80,7 @@ export function useStatementUpload() {
       content = await file.arrayBuffer()
     } catch {
       if (read === lastRead.current) {
-        setFileProblem('Não foi possível ler o arquivo. Escolha de novo.')
+        setFileProblem(fileUnreadable)
       }
       return
     }
@@ -87,12 +88,17 @@ export function useStatementUpload() {
     void check({ selection: { name: file.name, content }, month: null, lostImport: null }, null)
   }
 
-  function dropFiles(files: DroppedFiles) {
+  function selectFiles(files: File[]) {
+    if (latest.current.phase === 'importing' || files.length === 0) return
+    if (files.length > 1) return onSeveral(files)
+    void selectFile(files[0])
+  }
+
+  function dropFiles(dropped: DroppedFiles) {
     if (latest.current.phase === 'importing') return
-    const dropped = singleFile(files)
-    if (dropped === null) return
-    if ('problem' in dropped) return setFileProblem(dropped.problem)
-    void selectFile(dropped.file)
+    const result = droppedFiles(dropped)
+    if ('problem' in result) return setFileProblem(result.problem)
+    selectFiles(result.files)
   }
 
   /** Asks for a preview. Only the answer to the last question is used. */
@@ -110,13 +116,7 @@ export function useStatementUpload() {
     try {
       const preview = await previewStatement(selection.content, month, controller.signal)
       if (controller.signal.aborted) return
-      if (
-        lostImport &&
-        preview.situation === 'repeated_file' &&
-        preview.current_statement?.month === lostImport.month
-      ) {
-        // It is repeated because the import did work. In another month, it did not:
-        // the file was already there.
+      if (lostImport && wasStored(preview, lostImport)) {
         return finish({ ...preview, month: lostImport.month }, lostImport.replaced)
       }
       show({ phase: 'ready', ...request, preview, failure: null, recheck })
@@ -173,7 +173,7 @@ export function useStatementUpload() {
           failure: unconfirmed,
           recheck: 'not-imported',
         })
-      } else if (conflicts.includes(error.code)) {
+      } else if (isConflict(error)) {
         void check(request, preview, { recheck: 'changed' })
       } else {
         const failure = previewFailure(error, false)
@@ -196,43 +196,5 @@ export function useStatementUpload() {
     show(empty)
   }
 
-  return { upload, fileProblem, selectFile, dropFiles, changeMonth, retry, confirm, cancel }
-}
-
-/** Refusals that only mean the database changed after the preview. */
-const conflicts = ['repeated_file', 'month_imported', 'import_conflict']
-
-/** Refusals that the same file will always get. */
-const fileRefusals = ['invalid_file', 'file_too_large']
-
-const unconfirmed: Failure = {
-  title: 'Não deu para confirmar a importação',
-  text: 'O aplicativo não respondeu, e a fatura pode ter sido importada ou não. Verifique antes de tentar de novo.',
-  recovery: 'verify',
-}
-
-function previewFailure(error: unknown, isVerifying: boolean): Failure {
-  if (error instanceof ApiError) {
-    if (fileRefusals.includes(error.code)) {
-      return {
-        title: 'Este arquivo não pode ser importado',
-        text: error.message,
-        recovery: 'choose-file',
-      }
-    }
-    if (error.code === 'invalid_month') {
-      return { title: 'Este mês não serve', text: error.message, recovery: 'choose-file' }
-    }
-    return {
-      title: isVerifying ? unconfirmed.title : 'Não foi possível continuar',
-      text: error.message,
-      recovery: isVerifying ? 'verify' : 'retry',
-    }
-  }
-  if (isVerifying) return unconfirmed
-  return {
-    title: 'Não foi possível falar com o aplicativo',
-    text: 'Confira se ele está rodando e tente de novo.',
-    recovery: 'retry',
-  }
+  return { upload, fileProblem, selectFiles, dropFiles, changeMonth, retry, confirm, cancel }
 }

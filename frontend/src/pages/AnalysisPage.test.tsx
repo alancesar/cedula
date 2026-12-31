@@ -631,10 +631,11 @@ describe('nenhuma fatura', () => {
     await settle(20)
     return event
   }
-  const pick = async (file: File) => {
-    await act(async () => fireEvent.change(fileInput(), { target: { files: [file] } }))
+  const pickSeveral = async (files: File[]) => {
+    await act(async () => fireEvent.change(fileInput(), { target: { files } }))
     await settle(20)
   }
+  const pick = (file: File) => pickSeveral([file])
 
   test('convida a enviar, sem filtros nem o botão do cabeçalho', async () => {
     await open('/?tag=feira&mes=2027-03')
@@ -703,7 +704,7 @@ describe('nenhuma fatura', () => {
     ['uma visita comum', null],
     ['uma entrada com outra chave', { handover: 'outra' }],
   ])('um arquivo que nunca chegou ao Upload não abre em %s', async (_name, state) => {
-    handOver(ofx('abandonado.ofx'))
+    handOver([ofx('abandonado.ofx')])
     await open({ pathname: '/enviar-fatura', state })
     await settle(20)
     expect(screen.getByText('Nenhum arquivo escolhido')).toBeTruthy()
@@ -732,8 +733,30 @@ describe('nenhuma fatura', () => {
   })
 
   test.each([
-    ['vários arquivos', [ofx('a.ofx'), ofx('b.ofx')], false, 'Solte um arquivo por vez.'],
+    ['escolhidos', () => pickSeveral([ofx('a.ofx'), ofx('b.ofx')])],
+    ['soltos', () => drop([ofx('a.ofx'), ofx('b.ofx')])],
+  ])('vários arquivos %s são conferidos no Upload, sem importar', async (_name, give) => {
+    const { router, go } = await open()
+    await give()
+    expect(router.state.location.pathname).toBe('/enviar-fatura')
+    expect(screen.getAllByRole('rowheader').map((each) => each.textContent)).toEqual([
+      'a.ofx',
+      'b.ofx',
+    ])
+    expect(posts()).toEqual(['/api/statements/preview', '/api/statements/preview'])
+    await go(-1)
+    await go(1)
+    expect(screen.getByText('Nenhum arquivo escolhido')).toBeTruthy()
+  })
+
+  test.each([
     ['uma pasta', [ofx('pasta')], true, 'Isso é uma pasta. Solte o arquivo OFX.'],
+    [
+      'uma pasta entre os arquivos',
+      [ofx('a.ofx'), ofx('pasta')],
+      true,
+      'Há uma pasta entre os arquivos. Solte só os arquivos OFX.',
+    ],
   ])('com %s, avisa e fica na página', async (_name, files, isFolder, message) => {
     const { router } = await open()
     const event = await drop(files, isFolder)
