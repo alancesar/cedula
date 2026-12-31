@@ -143,9 +143,11 @@ export function useBatchUpload(files: File[]) {
     }
   }
 
-  /** Previews made before these months changed no longer say what is stored. */
+  /** Previews asked before these months changed may not say what is stored now. */
   function recheckMonths(months: string[]) {
-    for (const { id, phase, preview } of latest.current.rows) {
+    for (const { id, phase, month, preview, recheck } of latest.current.rows) {
+      // Its answer may have been read before the change, whatever the month.
+      if (phase === 'checking') void check(id, month, recheck)
       if (phase !== 'ready' || preview === null) continue
       const seen = [preview.month, preview.current_statement?.month]
       if (seen.some((month) => month !== undefined && months.includes(month))) {

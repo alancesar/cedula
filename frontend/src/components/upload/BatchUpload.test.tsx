@@ -466,6 +466,87 @@ describe('importar', () => {
     expect(isBlocked(button('Importar 3 faturas'))).toBe(false)
   })
 
+  test('trocar o mês durante a verificação não a dispensa', async () => {
+    await start()
+    await imports()[0].fail()
+    fireEvent.click(within(rowOf('a.ofx')).getByRole('button', { name: /Verificar/ }))
+    expect(within(rowOf('a.ofx')).queryByRole('combobox')).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Remover a.ofx' })).toBeNull()
+    await previewOf('a.ofx').fail()
+    expect(isBlocked(button('Importar 2 faturas'))).toBe(true)
+    expect(within(rowOf('a.ofx')).getByRole('button', { name: /Verificar/ })).toBeTruthy()
+  })
+
+  /** The replacement by a.ofx was lost, and b.ofx is for the same month. */
+  async function loseReplacement() {
+    open()
+    await pickAll({ 'a.ofx': taken('2027-01'), 'b.ofx': taken('2027-01') })
+    tick('a.ofx')
+    fireEvent.click(button('Substituir 1 fatura'))
+    await imports()[0].fail()
+  }
+  const verify = () =>
+    fireEvent.click(within(rowOf('a.ofx')).getByRole('button', { name: /Verificar/ }))
+
+  test('uma prévia pedida antes da verificação é refeita depois dela', async () => {
+    await loseReplacement()
+    const old = previewOf('b.ofx')
+    verify()
+    await previewOf('a.ofx').answer(repeated('2027-01'))
+    await old.answer(taken('2027-01'))
+    expect(within(rowOf('b.ofx')).queryByRole('checkbox')).toBeNull()
+    expect(rowOf('b.ofx').textContent).toContain('Conferindo…')
+    await previewOf('b.ofx').answer(taken('2027-01'))
+    expect(within(rowOf('b.ofx')).getByRole('checkbox')).toBeTruthy()
+  })
+
+  test('uma prévia pronta antes da verificação também, e os dados são buscados de novo', async () => {
+    await loseReplacement()
+    await previewOf('b.ofx').answer(taken('2027-01'))
+    verify()
+    const before = reads
+    await previewOf('a.ofx').answer(repeated('2027-01'))
+    expect(rowOf('a.ofx').textContent).toContain('Substituída')
+    expect(rowOf('b.ofx').textContent).toContain('Conferindo…')
+    expect(reads).toBe(before + 1)
+  })
+
+  test('importa no mês escolhido, sem mover a linha', async () => {
+    open()
+    await pickAll({ 'a.ofx': preview('2027-01'), 'b.ofx': preview('2027-02') })
+    await chooseMonth('a.ofx', 'Fevereiro de 2027')
+    await previewOf('a.ofx').answer(preview('2027-02', { suggested_month: '2027-01' }))
+    await chooseMonth('b.ofx', 'Março de 2027')
+    await previewOf('b.ofx').answer(preview('2027-03', { suggested_month: '2027-02' }))
+    fireEvent.click(button('Importar 2 faturas'))
+    await imports()[0].answer(stored('2027-02'), 201)
+    expect(importsSent()).toEqual([
+      ['a.ofx', '2027-02', 'false'],
+      ['b.ofx', '2027-03', 'false'],
+    ])
+  })
+
+  test('a linha não muda de lugar quando o mês passa o de outra', async () => {
+    open()
+    await pickAll({ 'a.ofx': taken('2027-01'), 'b.ofx': preview('2027-01') })
+    await chooseMonth('a.ofx', 'Fevereiro de 2027')
+    await previewOf('a.ofx').answer(preview('2027-02'))
+    expect(names()).toEqual(['a.ofx', 'b.ofx'])
+  })
+
+  test('não importa por uma mudança que ainda não apareceu', async () => {
+    open()
+    await pickAll({ 'a.ofx': taken('2027-01'), 'b.ofx': preview('2027-02') })
+    const box = within(rowOf('a.ofx')).getByRole('checkbox')
+    const element = button('Importar 1 fatura')
+    act(() => {
+      box.click()
+      element.click()
+    })
+    expect(imports()).toEqual([])
+    expect(button('Importar 2 faturas, substituindo 1')).toBeTruthy()
+  })
+
   test('sair da página para depois da fatura em andamento', async () => {
     const router = await start()
     await act(async () => router.navigate('/extrato'))

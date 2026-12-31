@@ -104,13 +104,20 @@ export function canImport(rows: BatchRow[]): boolean {
   )
 }
 
+/**
+ * From a lost answer until a preview tells what happened, also while it is asked.
+ * Until then the row can neither change month nor leave, and nothing else goes on.
+ */
 export function needsVerifying(row: BatchRow): boolean {
-  return row.phase === 'failed' && row.failure?.recovery === 'verify'
+  return (
+    row.lostImport !== null &&
+    row.recheck === 'not-imported' &&
+    (row.phase === 'failed' || row.phase === 'checking')
+  )
 }
 
-/** A lost import may have been stored: the row stays until a preview tells. */
 export function canRemove(row: BatchRow): boolean {
-  return row.phase !== 'done' && (row.lostImport === null || row.phase === 'ready')
+  return row.phase !== 'done' && !needsVerifying(row)
 }
 
 /** "3 faturas" */
