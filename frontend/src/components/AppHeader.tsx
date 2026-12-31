@@ -13,7 +13,7 @@ export function AppHeader({ showUploadLink }: { showUploadLink: boolean }) {
     <header className="flex h-22 shrink-0 items-center justify-between">
       <div className="flex items-center gap-12">
         <p className="font-display text-[26px]/8 font-extrabold tracking-[-0.01em]">
-          Finance
+          Cédula
         </p>
         <nav aria-label="Principal" className="flex gap-7">
           {links.map(({ to, label }) => (

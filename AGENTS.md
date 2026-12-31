@@ -1,4 +1,4 @@
-# Finance
+# Cédula
 
 Local web app that shows where the credit card money went. Every month the user
 exports the closed Nubank statement as OFX, uploads it, categorizes the

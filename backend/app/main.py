@@ -16,7 +16,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     app.state.engine.dispose()
 
 
-app = FastAPI(title="Finance", lifespan=lifespan)
+app = FastAPI(title="Cédula", lifespan=lifespan)
 # A website whose name resolves to this computer (DNS rebinding) would count as
 # the same origin, but it still sends its own name here.
 app.add_middleware(TrustedHostMiddleware, allowed_hosts=["127.0.0.1", "localhost"])
