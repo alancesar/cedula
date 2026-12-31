@@ -1,8 +1,21 @@
-.PHONY: install dev migrate check test lint build
+.PHONY: install run dev migrate check test lint build
 
 install:
 	cd backend && uv sync --locked
 	cd frontend && npm ci
+
+# Builds the page, updates the database and serves both. Any failure stops it
+# before the server. The port comes first: a copy that is already open must not
+# have its page and database changed. The traps keep Ctrl+C from reading as a failure.
+run:
+	@test -d backend/.venv && test -d frontend/node_modules || \
+		{ echo "Faltam dependências. Rode make install." >&2; exit 1; }
+	@trap 'exit 130' INT TERM HUP; cd backend && uv run --locked python -m app.serve --check-port
+	@trap 'exit 130' INT TERM HUP; (cd frontend && npm run build) || \
+		{ echo "Não foi possível compilar a página. O servidor não foi iniciado. Se você acabou de atualizar o projeto, rode make install." >&2; exit 1; }
+	@trap 'exit 130' INT TERM HUP; (cd backend && uv run --locked alembic upgrade head) || \
+		{ echo "Não foi possível atualizar o banco de dados. O servidor não foi iniciado." >&2; exit 1; }
+	@cd backend && exec uv run --locked python -m app.serve
 
 # Starts both sides. Ctrl+C, or either one dying, stops both.
 dev:

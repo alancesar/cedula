@@ -10,6 +10,7 @@ user, no authentication.
 | Command | Does |
 |---|---|
 | `make install` | Installs both sides from the lockfiles (uv, Node 24.15+) |
+| `make run` | Builds the page, migrates the database and serves both on 127.0.0.1:8000 |
 | `make dev` | API on 127.0.0.1:8000 and page on 127.0.0.1:5173 |
 | `make migrate` | Creates or updates the database |
 | `make check` | Lint, type check, tests and build: the gate for every change |
@@ -66,6 +67,7 @@ The user merges every pull request.
 
 | Path | Holds |
 |---|---|
+| `README.md` | How to install and use it, for the user |
 | `RESUMO.md` | The specification. It changes only with the user's approval |
 | `ROADMAP.md` | Order of work, acceptance criteria, design tokens, decisions D1 to D4 |
 | `docs/decisions.md` | Technical decisions and why. Read before structural changes |
@@ -75,6 +77,7 @@ The user merges every pull request.
 | `backend/app/listing.py`, `editing.py`, `refs.py`, `tags.py` | Lists and edits transactions |
 | `backend/app/analysis.py` | Calculates the analysis of a month |
 | `backend/app/categories.py`, `names.py` | Manages categories; the rules for tag and category names |
+| `backend/app/serve.py` | Serves the built page with the API, for `make run` |
 | `backend/app/models.py`, `backend/migrations/` | Database schema |
 | `frontend/src/` | React app; generated shadcn/ui components in `components/ui/` |
 | `.agents/` | Skills and subagents, symlinked into `.claude/` |
