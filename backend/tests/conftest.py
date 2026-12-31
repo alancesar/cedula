@@ -18,7 +18,7 @@ PYPROJECT = Path(__file__).resolve().parents[1] / "pyproject.toml"
 def temporary_database_url(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> str:
     """No test sees the real database, not even those that do not ask for one."""
     url = f"sqlite:///{tmp_path / 'test.db'}"
-    monkeypatch.setenv("FINANCE_DATABASE_URL", url)
+    monkeypatch.setenv("CEDULA_DATABASE_URL", url)
     return url
 
 
