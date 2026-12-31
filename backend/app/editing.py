@@ -18,7 +18,7 @@ from app.models import (
     TransactionType,
     transaction_tags,
 )
-from app.refs import make_ref
+from app.refs import make_ref, stale_transactions
 from app.tags import clean_tags, tag_key, unknown_tag
 
 
@@ -240,12 +240,7 @@ def _choose(stored: Sequence[_Stored], refs: Sequence[str]) -> list[_Stored]:
     """The transactions of the refs, or an error if any cannot be edited."""
     by_ref = {transaction.ref: transaction for transaction in stored}
     if not all(ref in by_ref for ref in refs):
-        raise ApiError(
-            409,
-            "stale_transactions",
-            "Os lançamentos mudaram desde que a página foi carregada. "
-            "Atualize a página e tente de novo.",
-        )
+        raise stale_transactions()
     chosen = [by_ref[ref] for ref in refs]
     if any(each.type is TransactionType.PAYMENT for each in chosen):
         raise ApiError(
