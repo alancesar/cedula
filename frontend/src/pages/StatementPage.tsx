@@ -4,6 +4,7 @@ import { Link, useBlocker } from 'react-router'
 import { InklessNote } from '@/components/cedula/Cedula'
 import { Notice } from '@/components/Notice'
 import { PageTitle } from '@/components/PageTitle'
+import { SavedMessage } from '@/components/SavedMessage'
 import { FilterBar } from '@/components/statement/FilterBar'
 import { LeaveDialog } from '@/components/statement/LeaveDialog'
 import { OlderDialog } from '@/components/statement/OlderDialog'
@@ -271,18 +272,14 @@ export function StatementPage() {
         )}
       </div>
 
-      {/* Over the page, so that the rows do not move under the pointer. */}
-      <div
-        aria-live="polite"
-        className="pointer-events-none fixed inset-x-0 bottom-6 z-20 flex justify-center px-6"
-      >
+      <SavedMessage>
         {saved && (
-          <p className="max-w-200 rounded-sm border border-foreground bg-card px-4.5 py-3 text-sm font-medium shadow-md">
+          <>
             {saved.text}
             {saved.isCategory && statement && !error && ` ${remainingText(statement.pending_count)}`}
-          </p>
+          </>
         )}
-      </div>
+      </SavedMessage>
 
       {question && statement && (
         <OlderDialog

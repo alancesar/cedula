@@ -1,6 +1,5 @@
 """The rules for tag names. The database only refuses exact repeats."""
 
-import unicodedata
 from collections.abc import Iterable
 
 from sqlalchemy import select
@@ -8,18 +7,16 @@ from sqlalchemy.orm import Session
 
 from app.errors import ApiError
 from app.models import Tag, transaction_tags
-
-MAX_TAG_LENGTH = 50
+from app.names import MAX_NAME_LENGTH, clean_name, name_key
 
 
 def clean_tag(text: str) -> str:
-    name = unicodedata.normalize("NFC", " ".join(text.split()))
-    # Control and zero-width characters would make tags that only look equal.
-    if not 1 <= len(name) <= MAX_TAG_LENGTH or not name.isprintable():
+    name = clean_name(text)
+    if name is None:
         raise ApiError(
             422,
             "invalid_tag",
-            f"A tag deve ter de 1 a {MAX_TAG_LENGTH} caracteres, "
+            f"A tag deve ter de 1 a {MAX_NAME_LENGTH} caracteres, "
             "sem caracteres invisíveis.",
         )
     return name
@@ -27,7 +24,7 @@ def clean_tag(text: str) -> str:
 
 def tag_key(name: str) -> str:
     """Equal for the names that are the same tag: case differs, accents do not."""
-    return unicodedata.normalize("NFC", name.casefold())
+    return name_key(name)
 
 
 def clean_tags(texts: Iterable[str]) -> dict[str, str]:

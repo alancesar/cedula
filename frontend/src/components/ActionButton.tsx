@@ -3,7 +3,7 @@ import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
 
 /**
- * A button of the upload form. When blocked it stays focusable, because a
+ * A button for a step that changes data. When blocked it stays focusable, because a
  * `disabled` one drops the focus. The next step's button can appear under the
  * pointer, so the rest of a double click or a held key must not press it too.
  */

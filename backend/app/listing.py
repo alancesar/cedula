@@ -1,10 +1,10 @@
 import unicodedata
-from collections import defaultdict
+from collections import Counter, defaultdict
 from collections.abc import Sequence
 from dataclasses import dataclass, field
 from datetime import date
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.errors import ApiError
@@ -70,6 +70,19 @@ class StatementSummary:
     pending_count: int
 
 
+@dataclass(frozen=True, slots=True)
+class CategorySummary:
+    name: str
+    is_system: bool
+    # Merchants whose remembered category is this one.
+    merchant_count: int
+    # In every statement, IOF lines included.
+    transaction_count: int
+    # In the newest statement, as the category filter counts and sums them.
+    month_count: int
+    month_total_cents: int
+
+
 def list_statements(session: Session) -> list[StatementSummary]:
     """Every statement, the newest first."""
     groups: defaultdict[date, list[Group]] = defaultdict(list)
@@ -97,6 +110,47 @@ def list_statements(session: Session) -> list[StatementSummary]:
 
 def category_names(session: Session) -> list[str]:
     return sorted(session.scalars(select(Category.name)), key=_folded)
+
+
+def summarize_categories(
+    session: Session,
+) -> tuple[date | None, list[CategorySummary]]:
+    """The newest statement's month and every category.
+
+    The largest total of that month comes first, and Ajustes always last.
+    """
+    month = session.scalars(select(func.max(Statement.month))).one()
+    everywhere: Counter[str | None] = Counter()
+    in_month: defaultdict[str | None, list[Line]] = defaultdict(list)
+    for group in _groups(session, None):
+        for line in group.lines:
+            everywhere[line.category] += 1
+            if line.month == month:
+                in_month[line.category].append(line)
+
+    summaries = []
+    for name, system_key, merchant_count in session.execute(
+        select(Category.name, Category.system_key, func.count(Merchant.id))
+        .outerjoin(Merchant, Merchant.category_id == Category.id)
+        .group_by(Category.id)
+    ):
+        counts = count_transactions(
+            (line.type, line.amount_cents, line.category) for line in in_month[name]
+        )
+        summaries.append(
+            CategorySummary(
+                name=name,
+                is_system=system_key is not None,
+                merchant_count=merchant_count,
+                transaction_count=everywhere[name],
+                month_count=counts.transaction_count,
+                month_total_cents=counts.total_cents,
+            )
+        )
+    summaries.sort(
+        key=lambda each: (each.is_system, -each.month_total_cents, _folded(each.name))
+    )
+    return month, summaries
 
 
 def list_transactions(session: Session, filters: Filters) -> list[Group]:
