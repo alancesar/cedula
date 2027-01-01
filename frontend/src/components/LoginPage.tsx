@@ -1,6 +1,6 @@
 import { useEffect } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
-import { useLocation } from 'react-router'
+import { useLocation, useNavigate } from 'react-router'
 import { InklessNote } from '@/components/cedula/Cedula'
 import { Notice } from '@/components/Notice'
 import { PageTitle } from '@/components/PageTitle'
@@ -35,6 +35,13 @@ export function LoginPage({ need }: { need: LoginNeed }) {
   // What was read belongs to who was signed in.
   const queryClient = useQueryClient()
   useEffect(() => queryClient.clear(), [queryClient])
+
+  // The address can have what this person was looking for. Only from here: a page that
+  // is saving a change would hold it while it is open.
+  const navigate = useNavigate()
+  useEffect(() => {
+    if (need === 'signed-out') void navigate('/', { replace: true })
+  }, [need, navigate])
 
   return (
     <>

@@ -6,6 +6,7 @@ import threading
 import time
 from collections.abc import Iterator
 from concurrent.futures import ThreadPoolExecutor, as_completed
+from urllib.parse import urlencode
 
 import httpx2
 import pytest
@@ -209,7 +210,7 @@ def test_an_invented_cookie_is_no_login(client, cookie):
     assert client.get("/api/session", headers={"Cookie": header}).status_code == 401
 
 
-def raw_status(client: TestClient, *cookies: bytes) -> int:
+def raw_answer(client: TestClient, address: str, *cookies: bytes) -> dict:
     """Exactly these bytes: the test client would write them as UTF-8."""
     sent = []
 
@@ -219,19 +220,24 @@ def raw_status(client: TestClient, *cookies: bytes) -> int:
     async def send(message):
         sent.append(message)
 
+    path, _, query = address.partition("?")
     scope = {
         "type": "http",
         "http_version": "1.1",
         "method": "GET",
         "scheme": "https",
-        "path": "/api/session",
-        "raw_path": b"/api/session",
-        "query_string": b"",
+        "path": path,
+        "raw_path": path.encode(),
+        "query_string": query.encode(),
         "headers": [(b"host", b"cedula.example.com")]
         + [(b"cookie", cookie) for cookie in cookies],
     }
     asyncio.run(client.app(scope, receive, send))
-    return sent[0]["status"]
+    return {"status": sent[0]["status"], "headers": dict(sent[0]["headers"])}
+
+
+def raw_status(client: TestClient, *cookies: bytes) -> int:
+    return raw_answer(client, "/api/session", *cookies)["status"]
 
 
 @pytest.mark.parametrize(
@@ -248,6 +254,19 @@ def test_another_subdomain_cannot_choose_who_is_signed_in(client, provider, spac
     # The forged one is not read, neither instead of the real one nor alone.
     assert raw_status(client, cookie + b"; " + space + forged) == 200
     assert raw_status(client, space + cookie) == 401
+
+
+def test_another_subdomain_cannot_finish_its_login_here(client, provider, engine):
+    """Or the person would go on in the account of who started it."""
+    answer = provider.authorize(start(client))
+    cookie = f"{FLOW}={client.cookies[FLOW]}".encode()
+    address = f"/api/auth/callback?{urlencode(answer)}"
+
+    forged = raw_answer(client, address, b"\xa0" + cookie)
+    assert forged["headers"][b"location"] == b"/entrar?falha=expirou"
+    assert count(engine, User) == 1
+
+    assert raw_answer(client, address, cookie)["headers"][b"location"] == b"/"
 
 
 def test_two_cookies_with_the_name_are_no_login(client, provider):

@@ -1,8 +1,10 @@
 import { QueryClientProvider, type QueryClient } from '@tanstack/react-query'
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { StrictMode } from 'react'
-import { createMemoryRouter, RouterProvider } from 'react-router'
+import { createMemoryRouter, RouterProvider, useBlocker } from 'react-router'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
+import { AppLayout } from '@/components/AppLayout'
+import { PageTitle } from '@/components/PageTitle'
 import { resetLogin } from '@/lib/login'
 import { createQueryClient } from '@/lib/query-client'
 import type { Session } from '@/lib/session-api'
@@ -84,9 +86,9 @@ async function settle() {
   }
 }
 
-async function open(path: string) {
+async function open(path: string, table = routes) {
   client = createQueryClient()
-  const router = createMemoryRouter(routes, { initialEntries: [path] })
+  const router = createMemoryRouter(table, { initialEntries: [path] })
   render(
     <StrictMode>
       <QueryClientProvider client={client}>
@@ -196,6 +198,29 @@ test('o cabeçalho mostra quem entrou, e Sair encerra', async () => {
   // loading the page again.
   expect(at(router)).toBe('/')
   expect(loginAddress()).toBe('/api/auth/login?next=%2F')
+})
+
+test('Sair limpa o endereço também com uma alteração sendo gravada', async () => {
+  // As Extrato does, so that leaving it does not lose the change.
+  function Saving() {
+    useBlocker(true)
+    return <PageTitle>Gravando</PageTitle>
+  }
+  const handle = { uploadLink: 'never' }
+  const router = await open('/extrato?busca=Quitanda', [
+    {
+      element: <AppLayout />,
+      children: [
+        { path: 'extrato', element: <Saving />, handle },
+        { index: true, element: null, handle },
+      ],
+    },
+  ])
+
+  await press('Sair')
+
+  expect(title()).toBe('Entrar')
+  expect(at(router)).toBe('/')
 })
 
 test('se Sair não funciona, diz e continua ali', async () => {
