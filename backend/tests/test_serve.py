@@ -452,3 +452,21 @@ def test_invalid_configured_port_is_rejected(
 
     with pytest.raises(ValueError, match="CEDULA_PORT"):
         serve.configured_port()
+
+
+def test_invalid_allowed_hosts_exits_cleanly_without_traceback(build: Path):
+    import os
+
+    env = {**os.environ, "CEDULA_ALLOWED_HOSTS": "*"}
+    result = subprocess.run(
+        python(f"run({free_port()}, Path({str(build)!r}))"),
+        cwd=BACKEND,
+        env=env,
+        capture_output=True,
+        text=True,
+        timeout=20,
+    )
+
+    assert result.returncode == 1
+    assert "CEDULA_ALLOWED_HOSTS" in result.stderr
+    assert "Traceback" not in result.stderr

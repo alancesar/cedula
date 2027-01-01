@@ -26,7 +26,8 @@ RUN --mount=type=cache,target=/root/.cache/uv \
 # Stage 3: minimal runtime serving both the API and the built frontend.
 FROM python:3.14-slim-bookworm
 
-RUN useradd --system --uid 1000 --user-group --no-create-home app \
+RUN groupadd --system --gid 1000 app \
+    && useradd --system --uid 1000 --gid 1000 --no-create-home app \
     && mkdir -p /data \
     && chown -R app:app /data
 
@@ -50,6 +51,6 @@ VOLUME /data
 EXPOSE 8000
 
 HEALTHCHECK --interval=10s --timeout=3s --start-period=10s --retries=3 \
-    CMD ["python", "-c", "import os, urllib.request; urllib.request.urlopen(f'http://127.0.0.1:{os.environ.get(\"CEDULA_PORT\", \"8000\")}/api/health', timeout=2)"]
+    CMD ["python", "-c", "import os, urllib.request; port = os.environ.get('CEDULA_PORT', '').strip() or '8000'; urllib.request.urlopen(f'http://127.0.0.1:{port}/api/health', timeout=2)"]
 
 ENTRYPOINT ["/app/docker-entrypoint.sh"]

@@ -12,7 +12,6 @@ from fastapi import FastAPI
 from starlette.datastructures import MutableHeaders
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
-from app.main import create_app
 from app.mcp_server import PATH as MCP_PATH
 
 HOST = "127.0.0.1"
@@ -86,6 +85,8 @@ class PageRules:
 
 
 def create_served_app(build: Path) -> FastAPI:
+    from app.main import create_app
+
     app = create_app(with_docs=False)
     app.frontend("/", directory=build, fallback="index.html", check_dir=True)
     app.add_middleware(PageRules)

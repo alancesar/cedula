@@ -1,15 +1,15 @@
 # Private data and local state
-*.ofx
-*.OFX
+**/*.ofx
+**/*.OFX
 data/
-*.db
-*.db-*
-*.sqlite
-*.sqlite-*
-*.sqlite3
-*.sqlite3-*
-.env
-.env.*
+**/*.db
+**/*.db-*
+**/*.sqlite
+**/*.sqlite-*
+**/*.sqlite3
+**/*.sqlite3-*
+**/.env
+**/.env.*
 CLAUDE.local.md
 PROGRESS.md
 
@@ -23,14 +23,14 @@ docs
 LICENSE
 Makefile
 skills-lock.json
-.DS_Store
+**/.DS_Store
 
 # Local build artifacts and caches
 backend/.venv
 backend/tests
 **/__pycache__
-.pytest_cache
-.ruff_cache
+**/.pytest_cache
+**/.ruff_cache
 frontend/node_modules
 frontend/dist
 frontend/*.tsbuildinfo
