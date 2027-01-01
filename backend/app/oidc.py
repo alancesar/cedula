@@ -19,6 +19,8 @@ CALLBACK_PATH = "/api/auth/callback"
 # Never a shared secret: who can read the keys could sign with them.
 ALGORITHMS = ("RS256", "RS384", "RS512", "PS256", "ES256", "ES384", "ES512", "EdDSA")
 TIMEOUT_SECONDS = 10
+# At the same time. Each one holds a thread that the rest of the app needs too.
+MAX_REQUESTS = 5
 # For clocks that do not agree.
 LEEWAY_SECONDS = 60
 # A token can name any key, so an unknown one must not ask for them every time.
@@ -62,6 +64,7 @@ class Oidc:
         self._config = config
         self._client = new_client()
         self._lock = threading.Lock()
+        self._places = threading.BoundedSemaphore(MAX_REQUESTS)
         self._found: _Provider | None = None
         self._keys: dict[str, jwt.PyJWK] = {}
         self._keys_read_at: float | None = None
@@ -196,11 +199,16 @@ class Oidc:
         return _Provider(issuer=issuer, **{name: answer[name] for name in names})
 
     def _json(self, method: str, url: str, **options: Any) -> dict[str, Any]:
+        # Waiting for a place would hold a thread too.
+        if not self._places.acquire(blocking=False):
+            raise OidcUnavailable("Too many logins are waiting for the provider.")
         try:
             response = self._client.request(method, url, **options)
         except httpx2.HTTPError as error:
             # Its message has the address, which is enough to know without.
             raise OidcUnavailable(f"No answer: {type(error).__name__}.") from None
+        finally:
+            self._places.release()
         try:
             answer = response.json()
         except ValueError:

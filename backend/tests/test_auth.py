@@ -1,8 +1,11 @@
 """Signing in with an invented Pocket ID."""
 
+import asyncio
 import base64
+import threading
 import time
 from collections.abc import Iterator
+from concurrent.futures import ThreadPoolExecutor, as_completed
 
 import httpx2
 import pytest
@@ -14,8 +17,10 @@ from app.auth_config import auth_config
 from app.main import app as local_app
 from app.main import create_app
 from app.models import LoginSession, User
+from app.oidc import MAX_REQUESTS, Identity
 from app.serve import warn_about_other_accounts
 from app.users import add_user
+from app.users import sign_in as store_sign_in
 from tests.fake_oidc import (
     CLIENT_ID,
     CLIENT_SECRET,
@@ -204,6 +209,55 @@ def test_an_invented_cookie_is_no_login(client, cookie):
     assert client.get("/api/session", headers={"Cookie": header}).status_code == 401
 
 
+def raw_status(client: TestClient, *cookies: bytes) -> int:
+    """Exactly these bytes: the test client would write them as UTF-8."""
+    sent = []
+
+    async def receive():
+        return {"type": "http.request", "body": b"", "more_body": False}
+
+    async def send(message):
+        sent.append(message)
+
+    scope = {
+        "type": "http",
+        "http_version": "1.1",
+        "method": "GET",
+        "scheme": "https",
+        "path": "/api/session",
+        "raw_path": b"/api/session",
+        "query_string": b"",
+        "headers": [(b"host", b"cedula.example.com")]
+        + [(b"cookie", cookie) for cookie in cookies],
+    }
+    asyncio.run(client.app(scope, receive, send))
+    return sent[0]["status"]
+
+
+@pytest.mark.parametrize(
+    "space", [b"\xa0", b"\x85", b"\x0b", b"\x0c", b"\x1c", b"\xc2\xa0"]
+)
+def test_another_subdomain_cannot_choose_who_is_signed_in(client, provider, space):
+    """Browsers keep `__Host-` names for this address, but only the exact ones."""
+    sign_in(client, provider)
+    cookie = f"{COOKIE}={client.cookies[COOKIE]}".encode()
+    forged = COOKIE.encode() + b"=x"
+
+    assert raw_status(client, cookie) == 200
+    assert raw_status(client, b"a=b;\t " + cookie + b" ; c") == 200
+    # The forged one is not read, neither instead of the real one nor alone.
+    assert raw_status(client, cookie + b"; " + space + forged) == 200
+    assert raw_status(client, space + cookie) == 401
+
+
+def test_two_cookies_with_the_name_are_no_login(client, provider):
+    sign_in(client, provider)
+    cookie = f"{COOKIE}={client.cookies[COOKIE]}".encode()
+
+    assert raw_status(client, cookie + b"; " + COOKIE.encode() + b"=x") == 401
+    assert raw_status(client, cookie, cookie) == 401
+
+
 def test_a_database_that_is_not_ready_says_so(provider, temporary_database_url):
     with TestClient(create_app(), PUBLIC_URL) as client:
         response = client.get("/api/session", headers={"Cookie": f"{COOKIE}=x"})
@@ -292,6 +346,23 @@ def test_the_next_logins_go_back_to_where_they_started(client, provider):
     address = "/extrato?mes=2026-12&tag=f%C3%A9rias"
 
     assert sign_in(client, provider, address).headers["location"] == address
+
+
+def test_two_first_logins_at_once_are_one_account(engine):
+    ana = Identity(issuer=ISSUER, subject="sub-ana", username="ana", name="Ana")
+    for turn in range(5):
+        identity = Identity(ana.issuer, f"{ana.subject}-{turn}", None, None)
+        gate = threading.Barrier(6)
+
+        def enter(_, identity=identity, gate=gate):
+            gate.wait()
+            return store_sign_in(engine, identity, replaces=None)
+
+        with ThreadPoolExecutor(6) as pool:
+            logins = list(pool.map(enter, range(6)))
+
+        assert sum(is_new for _, is_new in logins) == 1
+    assert count(engine, User) == 6
 
 
 def test_a_name_never_says_who_it_is(client, provider, engine):
@@ -479,6 +550,29 @@ def test_it_starts_and_says_so_while_pocket_id_is_down(client, provider):
     answer = provider.authorize(start(client))
     provider.is_down = True
     assert failure(client.get("/api/auth/callback", params=answer)) == "indisponivel"
+
+
+def test_logins_that_wait_for_pocket_id_do_not_stop_the_app(client, provider):
+    """Anybody can start one, and each holds a thread that the other requests need."""
+    release = provider.hold()
+    try:
+        with ThreadPoolExecutor(MAX_REQUESTS + 3) as pool:
+            logins = [
+                pool.submit(client.get, "/api/auth/login")
+                for _ in range(MAX_REQUESTS + 3)
+            ]
+            # Those without a place are refused at once.
+            refused = next(as_completed(logins, timeout=5))
+            assert failure(refused.result()) == "indisponivel"
+            assert client.get("/api/health").status_code == 200
+            release.set()
+            reasons = [login.result().headers["location"] for login in logins]
+    finally:
+        release.set()
+
+    assert sum(reason.startswith(ISSUER) for reason in reasons) == MAX_REQUESTS
+    # The places are free again.
+    start(client)
 
 
 @pytest.mark.parametrize(

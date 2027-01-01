@@ -171,6 +171,8 @@ faturas**, e rode no servidor:
 make adopt NAME=ana
 ```
 
+Ele precisa das mesmas quatro variáveis do servidor.
+
 No Docker: `docker exec -it <contêiner> python -m app.adopt ana`. Uma conta que já tem
 faturas não pode receber esses dados.
 

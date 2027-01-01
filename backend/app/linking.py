@@ -50,9 +50,10 @@ def refusal_to_link(
     session: Session, user_id: int, *, needs_username: bool
 ) -> ApiError | None:
     """Why this account cannot get the data, if it cannot."""
-    if user_id == LOCAL_USER_ID:
+    account = session.get(User, user_id)
+    # Gone: another answer of the same person came first.
+    if user_id == LOCAL_USER_ID or account is None:
         return ApiError(409, "already_linked", "Estes dados já são desta conta.")
-    account = session.get_one(User, user_id)
     local = session.get_one(User, LOCAL_USER_ID)
     if local.issuer is not None:
         return ApiError(

@@ -180,7 +180,7 @@ test('sem nada aberto antes, não fala em alteração', async () => {
 // Signing out
 
 test('o cabeçalho mostra quem entrou, e Sair encerra', async () => {
-  const router = await open('/extrato')
+  const router = await open('/extrato?mes=2027-03')
   expect(header().getByText('Ana')).toBeTruthy()
   expect(header().queryByRole('link', { name: 'Ana' })).toBeNull()
 
@@ -192,8 +192,9 @@ test('o cabeçalho mostra quem entrou, e Sair encerra', async () => {
   expect(screen.queryByText(/última alteração/)).toBeNull()
   // Nothing of the person stays in the page.
   expect(client.getQueryCache().getAll()).toEqual([])
-  expect(at(router)).toBe('/extrato')
-  // Somebody else may be next: not at what this person was looking at.
+  // Somebody else may be next: not at what this person was looking at, even after
+  // loading the page again.
+  expect(at(router)).toBe('/')
   expect(loginAddress()).toBe('/api/auth/login?next=%2F')
 })
 

@@ -81,7 +81,7 @@ class LoginGate:
         return _refuse(403, "wrong_origin", "O pedido veio de outro endereço.")
 
     def _find_user(self, request: Request) -> tuple[int | None, Response | None]:
-        token = request.cookies.get(session_cookie(self.config))
+        token = read_cookie(request, session_cookie(self.config))
         engine = request.app.state.engine
         try:
             user_id = token and signed_in_user(engine, token, self.config.issuer)
@@ -106,12 +106,14 @@ class _Flow:
     next: str
 
     def encode(self) -> str:
-        return base64.urlsafe_b64encode(json.dumps(asdict(self)).encode()).decode()
+        text = base64.urlsafe_b64encode(json.dumps(asdict(self)).encode()).decode()
+        # With "=", it would be written between quotes.
+        return text.rstrip("=")
 
     @classmethod
     def decode(cls, text: str) -> Self | None:
         try:
-            values = json.loads(base64.urlsafe_b64decode(text))
+            values = json.loads(base64.urlsafe_b64decode(text + "=" * (-len(text) % 4)))
             flow = cls(**values)
         except ValueError, TypeError:
             return None
@@ -143,7 +145,7 @@ def finish_login(
 ) -> Response:
     """Where Pocket ID sends the browser back to."""
     config: AuthConfig = request.app.state.auth
-    flow = _Flow.decode(request.cookies.get(flow_cookie(config), ""))
+    flow = _Flow.decode(read_cookie(request, flow_cookie(config)) or "")
     if flow is None or not hmac.compare_digest(
         flow.state.encode(), (state or "").encode()
     ):
@@ -158,7 +160,7 @@ def finish_login(
         return _failed(config, failure)
     cookie = session_cookie(config)
     token, is_new = sign_in(
-        request.app.state.engine, identity, replaces=request.cookies.get(cookie)
+        request.app.state.engine, identity, replaces=read_cookie(request, cookie)
     )
     # A new account has nothing at the other addresses, and the welcome is at home.
     response = RedirectResponse("/" if is_new else flow.next, 303)
@@ -172,7 +174,7 @@ def finish_login(
 def end_session(request: Request) -> Response:
     """Ends the session here. The one at Pocket ID goes on."""
     config: AuthConfig = request.app.state.auth
-    token = request.cookies.get(session_cookie(config))
+    token = read_cookie(request, session_cookie(config))
     if token:
         sign_out(request.app.state.engine, token)
     response = JSONResponse({"status": "ok"})
@@ -188,6 +190,25 @@ def take_local_data(
     link_local_data(request.app.state.engine, user_id)
     with session.begin():
         return view_session(session, LOCAL_USER_ID, has_login=True)
+
+
+def read_cookie(request: Request, name: str) -> str | None:
+    """The cookie with exactly this name, if there is only one.
+
+    Starlette also takes names with other kinds of space around them. Browsers let any
+    subdomain set those, so they would get around the `__Host-` prefix.
+    """
+    found = []
+    for header, value in request.scope["headers"]:
+        if header != b"cookie":
+            continue
+        for part in value.split(b";"):
+            sent, _, content = part.partition(b"=")
+            if sent.strip(b" \t") == name.encode():
+                found.append(content.strip(b" \t"))
+    if len(found) != 1 or not found[0].isascii():
+        return None
+    return found[0].decode()
 
 
 def session_cookie(config: AuthConfig) -> str:

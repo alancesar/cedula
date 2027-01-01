@@ -1,4 +1,5 @@
 import { queryOptions, useMutation, useQueryClient } from '@tanstack/react-query'
+import { useNavigate } from 'react-router'
 import { request } from '@/lib/api'
 import { signedOut } from '@/lib/login'
 
@@ -62,8 +63,14 @@ export function useTakeLocalData() {
 }
 
 export function useSignOut() {
+  const navigate = useNavigate()
   return useMutation({
     mutationFn: () => request<unknown>('/api/auth/logout', { method: 'POST' }),
-    onSuccess: signedOut,
+    onSuccess: () => {
+      // Before the address changes, so that no page opens at the new one.
+      signedOut()
+      // The old one can have what the person was looking for.
+      void navigate('/', { replace: true })
+    },
   })
 }

@@ -475,7 +475,8 @@ def test_only_the_login_opens_sessions_without_a_user():
     found = {
         path.name
         for path in folder.glob("*.py")
-        if re.search(r"\bAccountSession\(engine", path.read_text())
+        # Not where the class is defined.
+        if re.search(r"(?<!class )\bAccountSession\(", path.read_text())
     }
 
     assert found == {"adopt.py", "linking.py", "users.py"}

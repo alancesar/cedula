@@ -1,6 +1,8 @@
 """Giving the data of the app without a login to who signs in."""
 
 import io
+import threading
+from concurrent.futures import ThreadPoolExecutor
 
 import pytest
 from fastapi.testclient import TestClient
@@ -8,10 +10,12 @@ from sqlalchemy import Engine, text
 from sqlalchemy.orm import Session
 
 from app import adopt
+from app.errors import ApiError
+from app.linking import link_local_data
 from app.main import app as local_app
 from app.models import LOCAL_USER_ID
 from app.users import add_user
-from tests.fake_oidc import ISSUER, sign_in, sign_in_as
+from tests.fake_oidc import ENVIRONMENT, ISSUER, sign_in, sign_in_as
 from tests.ofx_files import make_ofx
 from tests.test_transactions import buy, import_file
 
@@ -135,6 +139,27 @@ def test_it_is_given_only_once(client, provider, engine):
     assert rows(engine) == before
 
 
+def test_many_yeses_at_once_are_one(client, provider, engine):
+    before = rows(engine, without=("users", "sessions"))
+    sign_in(client, provider)
+    user_id = rows(engine)["users"][-1][0]
+    gate = threading.Barrier(6)
+
+    def say_yes(_) -> str:
+        gate.wait()
+        try:
+            link_local_data(engine, user_id)
+        except ApiError as error:
+            return error.code
+        return "linked"
+
+    with ThreadPoolExecutor(6) as pool:
+        answers = sorted(pool.map(say_yes, range(6)))
+
+    assert answers == ["already_linked"] * 5 + ["linked"]
+    assert rows(engine, without=("users", "sessions")) == before
+
+
 def test_two_accounts_with_statements_are_never_joined(client, provider, engine):
     sign_in(client, provider)
     import_file(client, make_ofx(buy("Feira")))
@@ -244,17 +269,39 @@ def test_the_command_refuses_what_the_page_refuses(
     assert rows(engine) == before
 
 
-def test_the_command_does_not_guess_between_two(engine, capsys):
+def test_the_command_does_not_guess_between_two(provider, engine, capsys):
     with Session(engine) as session, session.begin():
-        for issuer in (ISSUER, "https://old.example.com"):
-            add_user(session, issuer=issuer, subject="x", username="bia")
+        for subject in ("x", "y"):
+            add_user(session, issuer=ISSUER, subject=subject, username="bia")
 
     assert adopt.main(["bia"]) == 1
     assert "mais de uma conta" in capsys.readouterr().err
 
 
+def test_the_command_only_sees_who_can_still_sign_in(provider, engine, capsys):
+    """An account of another provider could never open the data again."""
+    with Session(engine) as session, session.begin():
+        add_user(session, issuer="https://old.example.com", subject="x", username="bia")
+    before = rows(engine)
+
+    assert adopt.main(["bia"]) == 1
+    assert "ainda não entrou" in capsys.readouterr().err
+    assert rows(engine) == before
+
+
+@pytest.mark.parametrize("name", ["CEDULA_OIDC_ISSUER", None])
+def test_the_command_needs_the_same_login_as_the_server(
+    provider, engine, monkeypatch, capsys, name
+):
+    for each in [name] if name else ENVIRONMENT:
+        monkeypatch.delenv(each)
+
+    assert adopt.main(["bia"]) == 1
+    assert "mesmas variáveis" in capsys.readouterr().err
+
+
 def test_the_command_says_when_the_database_is_not_ready(
-    temporary_database_url, capsys
+    provider, temporary_database_url, capsys
 ):
     assert adopt.main(["bia"]) == 1
     assert "make migrate" in capsys.readouterr().err

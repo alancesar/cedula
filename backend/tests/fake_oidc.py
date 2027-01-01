@@ -3,6 +3,7 @@
 import base64
 import hashlib
 import json
+import threading
 import time
 from urllib.parse import parse_qs, urlsplit
 
@@ -45,10 +46,17 @@ class FakeOidc:
         self.is_down = False
         self.token_answer: httpx2.Response | None = None
         self.requests: list[str] = []
+        self._release = threading.Event()
+        self._release.set()
         self._codes: dict[str, dict] = {}
 
     def client(self) -> httpx2.Client:
         return httpx2.Client(transport=httpx2.MockTransport(self._answer))
+
+    def hold(self) -> threading.Event:
+        """It does not answer until this is set."""
+        self._release.clear()
+        return self._release
 
     def authorize(self, address: str) -> dict[str, str]:
         """The person agrees. What Pocket ID adds to the callback's address."""
@@ -87,6 +95,7 @@ class FakeOidc:
     def _answer(self, request: httpx2.Request) -> httpx2.Response:
         path = request.url.path
         self.requests.append(path)
+        self._release.wait(10)
         if self.is_down:
             raise httpx2.ConnectError("down", request=request)
         if path == "/.well-known/openid-configuration":

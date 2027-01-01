@@ -9,6 +9,7 @@ import sys
 from sqlalchemy import Engine, func, select
 from sqlalchemy.exc import OperationalError
 
+from app.auth_config import auth_config
 from app.database import AccountSession, create_db_engine, database_url
 from app.errors import ApiError, known_database_error
 from app.linking import link_local_data, refusal_to_link
@@ -19,9 +20,18 @@ def main(arguments: list[str]) -> int:
     username = arguments[0].strip() if len(arguments) == 1 else ""
     if not username:
         return _refuse("Informe o usuário do Pocket ID: make adopt NAME=ana")
+    try:
+        config = auth_config()
+    except ValueError:
+        config = None
+    if config is None:
+        return _refuse(
+            "Rode com as mesmas variáveis do login do servidor: é com elas que se sabe "
+            "quais contas ainda podem entrar."
+        )
     engine = create_db_engine(database_url())
     try:
-        return _adopt(engine, username)
+        return _adopt(engine, username, config.issuer)
     except ApiError as error:
         return _refuse(error.detail)
     except OperationalError as error:
@@ -33,11 +43,14 @@ def main(arguments: list[str]) -> int:
         engine.dispose()
 
 
-def _adopt(engine: Engine, username: str) -> int:
+def _adopt(engine: Engine, username: str, issuer: str) -> int:
     with AccountSession(engine) as session, session.begin():
         accounts = [
             user
-            for user in session.scalars(select(User).where(User.id != LOCAL_USER_ID))
+            for user in session.scalars(
+                # An account of another provider could never open the data again.
+                select(User).where(User.id != LOCAL_USER_ID, User.issuer == issuer)
+            )
             if user.username and user.username.casefold() == username.casefold()
         ]
         if not accounts:
