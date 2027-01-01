@@ -1,5 +1,7 @@
+import { useQuery } from '@tanstack/react-query'
 import { Link, useMatch } from 'react-router'
 import { Button } from '@/components/ui/button'
+import { sessionQuery } from '@/lib/session-api'
 import { cn } from '@/lib/utils'
 
 const links = [
@@ -9,6 +11,8 @@ const links = [
 ]
 
 export function AppHeader({ showUploadLink }: { showUploadLink: boolean }) {
+  // If it cannot be read, only this link is missing.
+  const { data: session } = useQuery(sessionQuery)
   return (
     <header className="flex h-22 shrink-0 items-center justify-between">
       <div className="flex items-center gap-12">
@@ -23,14 +27,19 @@ export function AppHeader({ showUploadLink }: { showUploadLink: boolean }) {
           ))}
         </nav>
       </div>
-      {showUploadLink && (
-        <Button asChild>
-          <Link to="/enviar-fatura">
-            <UploadIcon />
-            Enviar fatura
-          </Link>
-        </Button>
-      )}
+      <div className="flex min-w-0 items-center gap-7 pl-7">
+        {session?.mode === 'local' && (
+          <PageLink to="/identificacao">{session.name ?? 'Identificação'}</PageLink>
+        )}
+        {showUploadLink && (
+          <Button asChild>
+            <Link to="/enviar-fatura">
+              <UploadIcon />
+              Enviar fatura
+            </Link>
+          </Button>
+        )}
+      </div>
     </header>
   )
 }
@@ -45,13 +54,13 @@ function PageLink({ to, children }: { to: string; children: string }) {
       to={to}
       aria-current={isCurrent ? 'page' : undefined}
       className={cn(
-        'flex h-9 items-center border-b-2 text-sm outline-offset-4 outline-ring focus-visible:outline-2',
+        'flex h-9 min-w-0 items-center border-b-2 text-sm outline-offset-4 outline-ring focus-visible:outline-2',
         isCurrent
           ? 'border-destructive font-semibold text-foreground'
           : 'border-transparent font-medium text-muted-foreground hover:text-foreground',
       )}
     >
-      {children}
+      <span className="truncate">{children}</span>
     </Link>
   )
 }

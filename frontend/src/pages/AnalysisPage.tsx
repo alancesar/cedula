@@ -1,6 +1,6 @@
 import { useRef } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { Link, useSearchParams } from 'react-router'
+import { Link, Navigate, useSearchParams } from 'react-router'
 import { AnalysisFilterBar } from '@/components/analysis/AnalysisFilterBar'
 import { AnalysisNote } from '@/components/analysis/AnalysisNote'
 import { CategoryBars } from '@/components/analysis/CategoryBars'
@@ -22,6 +22,7 @@ import { chartSlots, countText, evolutionText, pendingText } from '@/lib/analysi
 import { errorText } from '@/lib/error-text'
 import { useReportStatements } from '@/lib/has-statements'
 import { formatAmount } from '@/lib/money'
+import { sessionQuery } from '@/lib/session-api'
 import { statementPath } from '@/lib/statement-link'
 import { monthName } from '@/lib/statement-text'
 import type { UnknownFilter } from '@/lib/transactions-api'
@@ -47,6 +48,7 @@ export function AnalysisPage() {
       previous?.analysis ? previous : undefined,
   })
   useReportStatements(data && data.statements.length > 0)
+  const session = useQuery(sessionQuery)
 
   const merchantRef = useRef<HTMLButtonElement>(null)
   const categoryRef = useRef<HTMLButtonElement>(null)
@@ -67,6 +69,8 @@ export function AnalysisPage() {
   const analysis = data?.analysis
   const unknownFilter = data?.unknownFilter
   const isEmpty = data?.statements.length === 0
+  // If it cannot be read, the empty page still leads to Upload.
+  const isWaiting = isEmpty && session.isPending
   const isUnknownMonth = data !== undefined && !isEmpty && !analysis && !unknownFilter
   // Of the numbers on screen, which can still be the previous ones.
   const isFiltered = data !== undefined && isAnalysisFiltered(data.filters)
@@ -102,6 +106,10 @@ export function AnalysisPage() {
     </Button>
   )
 
+  if (isEmpty && session.data?.is_onboarded === false) {
+    return <Navigate to="/boas-vindas" replace />
+  }
+
   return (
     // Paper has the note right under the header, without the layout's space.
     <div className="-mt-10" ref={pageRef} onFocus={onFocus}>
@@ -127,7 +135,9 @@ export function AnalysisPage() {
           </div>
         )}
 
-        {isEmpty ? (
+        {isWaiting ? (
+          <Loading />
+        ) : isEmpty ? (
           <EmptyAnalysis title={message} />
         ) : isUnknownMonth ? (
           <Message title={message}>
@@ -145,12 +155,7 @@ export function AnalysisPage() {
                 />
               </div>
             ) : (
-              !data &&
-              !failure && (
-                <div className="flex h-99 items-center border-[1.5px] border-dashed border-chart-muted bg-card px-12">
-                  <p className="text-muted-foreground">Carregando a análise…</p>
-                </div>
-              )
+              !data && !failure && <Loading />
             )}
 
             <AnalysisFilterBar
@@ -252,3 +257,9 @@ export function AnalysisPage() {
     </div>
   )
 }
+
+const Loading = () => (
+  <div className="flex h-99 items-center border-[1.5px] border-dashed border-chart-muted bg-card px-12">
+    <p className="text-muted-foreground">Carregando a análise…</p>
+  </div>
+)

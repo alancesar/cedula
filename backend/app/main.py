@@ -7,7 +7,7 @@ from fastapi import FastAPI
 from fastapi.middleware.trustedhost import TrustedHostMiddleware
 from starlette.routing import Route
 
-from app import analysis, categories, statements, transactions
+from app import analysis, categories, session, statements, transactions
 from app.database import create_db_engine, database_url
 from app.errors import add_error_handlers
 from app.mcp_server import PATH, McpRoute, running_mcp_app
@@ -61,6 +61,7 @@ def create_app(*, with_docs: bool = True) -> FastAPI:
     app.include_router(transactions.router)
     app.include_router(categories.router)
     app.include_router(analysis.router)
+    app.include_router(session.router)
     app.router.routes.append(Route(PATH, McpRoute()))
 
     @app.get("/api/health")

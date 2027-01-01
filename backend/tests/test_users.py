@@ -127,6 +127,7 @@ def answers(client: TestClient) -> dict[str, object]:
         "/api/categories/summary",
         "/api/analysis",
         "/api/analysis/filters",
+        "/api/session",
     ]
     return {path: client.get(path).json() for path in paths}
 

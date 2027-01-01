@@ -202,8 +202,9 @@ Decidido em 01/01/2027: cada pessoa vê só os próprios dados, em um banco úni
   - Sem mudança visível.
   - Pronto quando: os testes provam que, com a mesma fatura em dois usuários, nenhuma leitura ou edição de um alcança o outro, e que a migração preserva todas as linhas.
 
-- [ ] **21. Receber quem chega** (Blocked by: 20)
+- [x] **21. Receber quem chega** (Blocked by: 20)
   - Boas-vindas no primeiro uso: identificação (nome e usuário do Pocket ID, opcionais), categorias iniciais e primeira fatura. Dá para pular.
+  - A identificação também abre pelo cabeçalho, para quem já usava a aplicação.
   - Pronto quando: um banco novo mostra as boas-vindas, um banco com faturas não mostra, e pular não volta a perguntar.
 
 - [ ] **22. Entrar pelo Pocket ID** (Blocked by: 21)

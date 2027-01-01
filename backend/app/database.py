@@ -88,9 +88,10 @@ def current_user_id() -> int:
     return LOCAL_USER_ID
 
 
-def get_session(
-    request: Request, user_id: Annotated[int, Depends(current_user_id)]
-) -> Iterator[Session]:
+UserDep = Annotated[int, Depends(current_user_id)]
+
+
+def get_session(request: Request, user_id: UserDep) -> Iterator[Session]:
     """A session on the app's engine. The route opens and commits transactions."""
     with UserSession(request.app.state.engine, user_id) as session:
         yield session
