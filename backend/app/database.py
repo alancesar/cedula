@@ -4,10 +4,10 @@ from pathlib import Path
 from typing import Annotated
 
 from fastapi import Depends, Request
-from sqlalchemy import Engine, create_engine, event, make_url, update
-from sqlalchemy.orm import Session
+from sqlalchemy import Engine, create_engine, event, make_url, select, update
+from sqlalchemy.orm import ORMExecuteState, Session, with_loader_criteria
 
-from app.models import Card
+from app.models import LOCAL_USER_ID, Card, Owned, Statement, Transaction
 
 DEFAULT_DATABASE_PATH = Path(__file__).resolve().parents[2] / "data" / "cedula.db"
 
@@ -42,9 +42,56 @@ def create_db_engine(url: str, *, enforce_foreign_keys: bool = True) -> Engine:
     return engine
 
 
-def get_session(request: Request) -> Iterator[Session]:
+class UserSession(Session):
+    """A session that only reaches what belongs to one user.
+
+    The filter is added to every query on the models, so none of them needs its own.
+    It does not see two things, which must start from rows that it did filter: an
+    update that gives a list of ids, and `transaction_tags` without `Transaction`.
+    """
+
+    def __init__(self, engine: Engine, user_id: int) -> None:
+        super().__init__(engine)
+        self.user_id = user_id
+
+
+@event.listens_for(UserSession, "do_orm_execute")
+def _only_the_users_rows(state: ORMExecuteState) -> None:
+    if not (state.is_select or state.is_update or state.is_delete):
+        return
+    user_id = state.session.user_id
+    statements = Statement.__table__
+    theirs = select(statements.c.id).where(statements.c.user_id == user_id)
+    state.statement = state.statement.options(
+        with_loader_criteria(
+            Owned, lambda model: model.user_id == user_id, include_aliases=True
+        ),
+        with_loader_criteria(
+            Transaction, Transaction.statement_id.in_(theirs), include_aliases=True
+        ),
+    )
+
+
+@event.listens_for(UserSession, "before_flush")
+def _new_rows_are_the_users(session: UserSession, *_: object) -> None:
+    for row in session.new:
+        if isinstance(row, Owned):
+            if row.user_id is None:
+                row.user_id = session.user_id
+            elif row.user_id != session.user_id:
+                raise ValueError("The row belongs to another user.")
+
+
+def current_user_id() -> int:
+    """Whose data the request can reach. There is no login: always the local user's."""
+    return LOCAL_USER_ID
+
+
+def get_session(
+    request: Request, user_id: Annotated[int, Depends(current_user_id)]
+) -> Iterator[Session]:
     """A session on the app's engine. The route opens and commits transactions."""
-    with Session(request.app.state.engine) as session:
+    with UserSession(request.app.state.engine, user_id) as session:
         yield session
 
 

@@ -193,6 +193,27 @@ São decorativos: `aria-hidden` no SVG, e o total continua como texto de verdade
   - Os menus de estabelecimento, categoria e tag listam só o que aparece nesses meses. Escolher um filtro não encolhe os outros, e o filtro ativo nunca some.
   - Pronto quando: toda opção dos menus encontra algum lançamento nos meses do gráfico.
 
+## Login e vários usuários
+
+Decidido em 01/01/2027: cada pessoa vê só os próprios dados, em um banco único. O login é opcional, pelo Pocket ID (OIDC). Sem ele, a aplicação tem exatamente um usuário.
+
+- [x] **20. Separar os dados por usuário** (Blocked by: 9, 13, 18)
+  - Tabela de usuários e `user_id` no que pertence a alguém. Nomes, categorias e arquivos podem se repetir entre usuários. O que já existe fica com o usuário local.
+  - Sem mudança visível.
+  - Pronto quando: os testes provam que, com a mesma fatura em dois usuários, nenhuma leitura ou edição de um alcança o outro, e que a migração preserva todas as linhas.
+
+- [ ] **21. Receber quem chega** (Blocked by: 20)
+  - Boas-vindas no primeiro uso: identificação (nome e usuário do Pocket ID, opcionais), categorias iniciais e primeira fatura. Dá para pular.
+  - Pronto quando: um banco novo mostra as boas-vindas, um banco com faturas não mostra, e pular não volta a perguntar.
+
+- [ ] **22. Entrar pelo Pocket ID** (Blocked by: 21)
+  - Login por OIDC, ligado por variáveis de ambiente. Quem usava sem login confirma, no primeiro acesso, que os dados locais são seus.
+  - Pronto quando: com o login ligado, nenhuma rota da API responde dados sem sessão, e o vínculo mantém o usuário e todas as linhas.
+
+- [ ] **23. Autenticar os agentes** (Blocked by: 22)
+  - Com o login ligado, `/mcp` exige um token do Pocket ID, e o agente vê só os dados de quem o conectou. Importar por caminho fica só no modo sem login.
+  - Pronto quando: um token sem a audiência da Cédula é recusado, e dois usuários recebem cada um o seu.
+
 ## Fora da V1
 
 Entradas e rendas, mais cartões na interface, orçamento e metas, projeção de parcelas, LLM local, autenticação, Docker, Postgres e versão para celular.

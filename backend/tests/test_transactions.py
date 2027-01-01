@@ -650,7 +650,7 @@ def test_a_refund_without_a_category_takes_the_purchases_next_one(client):
 def test_a_refund_does_not_follow_the_purchase_of_another_card(client, engine):
     import_file(client, make_ofx(shop()))
     import_file(client, january(REFUND), JANUARY)
-    run(engine, "INSERT INTO cards (id, name) VALUES (99, 'Outro cartão')")
+    run(engine, "INSERT INTO cards (id, user_id, name) VALUES (99, 1, 'Outro cartão')")
     run(engine, "UPDATE statements SET card_id = 99 WHERE month = '2027-01-01'")
 
     set_category(client, refs(client, "Loja"), "Pets")

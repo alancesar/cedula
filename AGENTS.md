@@ -43,6 +43,9 @@ user, no authentication.
   tests use invented values. Private facts go to the project memory.
 - **Tests never touch the real database.** `backend/tests/conftest.py` points
   every test to a temporary one.
+- **Every query has a user.** Open the database with `UserSession`, never with
+  `Session`. A new table of the user's data inherits `Owned` and goes into
+  `tests/test_users.py`.
 - **Dependencies need the user's approval**, including dev dependencies. Decision
   D4 in `ROADMAP.md` lists the approved ones.
 - **Checks only get stricter.** Do not delete, skip or loosen tests, lint rules
@@ -80,6 +83,7 @@ The user merges every pull request.
 | `backend/app/categories.py`, `names.py` | Manages categories; the rules for tag and category names |
 | `backend/app/mcp_server.py`, `spending.py` | The tools for agents, at `/mcp`, and the totals of a period |
 | `backend/app/serve.py` | Serves the built page with the API, for `make run` |
+| `backend/app/database.py`, `users.py` | Sessions that only reach one user's rows (T112); what a new user starts with |
 | `backend/app/models.py`, `backend/migrations/` | Database schema |
 | `frontend/src/` | React app; generated shadcn/ui components in `components/ui/` |
 | `.agents/` | Skills and subagents, symlinked into `.claude/` |

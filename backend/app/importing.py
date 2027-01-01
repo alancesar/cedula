@@ -28,9 +28,7 @@ from app.models import (
 )
 from app.months import month_number
 from app.ofx import InvalidOfxError, ParsedStatement
-
-# The only card in V1, created by the first migration.
-CARD_NAME = "Nubank"
+from app.users import CARD_NAME
 
 MONTH_NAMES = (
     "janeiro",
