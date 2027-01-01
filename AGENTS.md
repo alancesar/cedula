@@ -81,6 +81,7 @@ The user merges every pull request.
 | `backend/app/listing.py`, `editing.py`, `refs.py`, `tags.py` | Lists and edits transactions |
 | `backend/app/analysis.py` | Calculates the analysis of a month |
 | `backend/app/categories.py`, `names.py` | Manages categories; the rules for tag and category names |
+| `backend/app/session.py` | Who is using the app, and whether they still get the welcome |
 | `backend/app/mcp_server.py`, `spending.py` | The tools for agents, at `/mcp`, and the totals of a period |
 | `backend/app/serve.py` | Serves the built page with the API, for `make run` |
 | `backend/app/database.py`, `users.py` | Sessions that only reach one user's rows (T112); what a new user starts with |

@@ -1,57 +1,19 @@
-import { useRef, useState } from 'react'
-import { useNavigate } from 'react-router'
-import { InklessNote } from '@/components/cedula/Cedula'
-import { Button } from '@/components/ui/button'
-import { handOver } from '@/lib/file-handover'
-import { droppedFiles, useFileDrop } from '@/lib/use-file-drop'
-import { cn } from '@/lib/utils'
+import { FirstStatement } from '@/components/FirstStatement'
 
-/**
- * Before the first statement. The files go on to Upload, which previews them: nothing
- * is imported from here.
- */
+/** For who skipped the welcome and has no statement yet. */
 export function EmptyAnalysis({ title }: { title: string }) {
-  const navigate = useNavigate()
-  const inputRef = useRef<HTMLInputElement>(null)
-  const [problem, setProblem] = useState<string | null>(null)
-  function open(files: File[]) {
-    if (files.length > 0) void navigate('/enviar-fatura', { state: handOver(files) })
-  }
-  const isDragging = useFileDrop((dropped) => {
-    const result = droppedFiles(dropped)
-    if ('problem' in result) setProblem(result.problem)
-    else open(result.files)
-  })
-
   return (
-    <div className={cn('outline-offset-4 outline-chart-1', isDragging && 'outline-2')}>
-      <InklessNote>
-        <p className="font-display text-[72px]/[76px] font-extrabold tracking-[-0.025em]">
-          {title}
-        </p>
-        <p className="text-[18px]/7">
-          Envie a fatura fechada do cartão para ver para onde foi o dinheiro.
-        </p>
-        <div className="flex flex-wrap items-center gap-x-5 gap-y-2 pt-3">
-          <input
-            ref={inputRef}
-            type="file"
-            accept=".ofx"
-            multiple
-            className="hidden"
-            onChange={({ currentTarget }) => open([...(currentTarget.files ?? [])])}
-          />
-          <Button size="lg" onClick={() => inputRef.current?.click()}>
-            Escolher arquivo OFX
-          </Button>
-          <p className="text-muted-foreground">ou solte um ou mais arquivos aqui</p>
-        </div>
-        {problem && (
-          <p role="alert" className="text-sm/[22px] font-medium text-destructive">
-            {problem}
+    <FirstStatement
+      heading={
+        <>
+          <p className="font-display text-[72px]/[76px] font-extrabold tracking-[-0.025em]">
+            {title}
           </p>
-        )}
-      </InklessNote>
-    </div>
+          <p className="text-[18px]/7">
+            Envie a fatura fechada do cartão para ver para onde foi o dinheiro.
+          </p>
+        </>
+      }
+    />
   )
 }

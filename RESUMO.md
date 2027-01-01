@@ -58,6 +58,8 @@ Fica para depois: entradas, salários e rendas (V2); mais cartões (V2); orçame
 2. **Extrato**: tabela como a fatura, com filtros, edição de categoria e tags (individual e em lote) e IOF agrupado.
 3. **Análise**: distribuição do mês por categoria e evolução mês a mês, com filtros por estabelecimento, categoria e tag, que listam só o que aparece no mês escolhido.
 4. **Categorias**: criar, renomear e remover.
+5. **Boas-vindas**: no primeiro uso, nome e usuário do Pocket ID (opcionais), categorias iniciais e primeira fatura. Dá para pular, e não volta a aparecer.
+6. **Identificação**: o nome e o usuário do Pocket ID, para mudar depois.
 
 Estados que valem desenhar: nenhuma fatura importada, lançamentos sem categoria, um único mês no gráfico de evolução.
 

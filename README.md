@@ -109,14 +109,17 @@ acesso no proxy.
 ### Primeiro uso
 
 1. Tenha o arquivo da fatura **fechada**, em OFX.
-2. Em **Enviar fatura**, escolha o arquivo, confira o mês sugerido e importe. Dá
+2. Na primeira vez, as **Boas-vindas** pedem um nome, mostram as categorias
+   iniciais e recebem a primeira fatura. Tudo é opcional, e dá para pular.
+3. Em **Enviar fatura**, escolha o arquivo, confira o mês sugerido e importe. Dá
    para escolher várias faturas de uma vez e conferir todas em uma lista.
-3. No **Extrato**, dê uma categoria a cada lançamento e, se quiser, tags. Nas
+4. No **Extrato**, dê uma categoria a cada lançamento e, se quiser, tags. Nas
    próximas faturas, os estabelecimentos já categorizados vêm preenchidos.
-4. Na **Análise**, veja o mês por categoria, a evolução e os maiores
+5. Na **Análise**, veja o mês por categoria, a evolução e os maiores
    estabelecimentos.
 
-Em **Categorias** você cria, renomeia e remove categorias.
+Em **Categorias** você cria, renomeia e remove categorias. O nome e o usuário do
+Pocket ID mudam no link à direita do cabeçalho.
 
 O total soma tudo o que foi gasto na fatura. Se você pagou uma parte antes do
 fechamento, ele fica maior que o do aplicativo do banco, que já desconta esse

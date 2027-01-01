@@ -60,6 +60,8 @@ const screens = [
   { path: '/extrato/', title: 'Extrato', current: ['Extrato'], upload: true },
   { path: '/categorias', title: 'Categorias', current: ['Categorias'], upload: true },
   { path: '/enviar-fatura', title: 'Enviar fatura', current: [], upload: false },
+  { path: '/boas-vindas', title: 'Boas-vindas', current: [], upload: false },
+  { path: '/identificacao', title: 'Identificação', current: [], upload: true },
   { path: '/nao-existe', title: 'Página não encontrada', current: [], upload: true },
   { path: '/extrato/nao-existe', title: 'Página não encontrada', current: [], upload: true },
 ]

@@ -3,9 +3,11 @@ import { AppLayout, type PageHandle } from '@/components/AppLayout'
 import { AnalysisPage } from '@/pages/AnalysisPage'
 import { CategoriesPage } from '@/pages/CategoriesPage'
 import { ErrorPage } from '@/pages/ErrorPage'
+import { IdentityPage } from '@/pages/IdentityPage'
 import { NotFoundPage } from '@/pages/NotFoundPage'
 import { StatementPage } from '@/pages/StatementPage'
 import { UploadPage } from '@/pages/UploadPage'
+import { WelcomePage } from '@/pages/WelcomePage'
 
 export const pages: RouteObject[] = [
   {
@@ -27,6 +29,17 @@ export const pages: RouteObject[] = [
     path: 'enviar-fatura',
     element: <UploadPage />,
     handle: { uploadLink: 'never' } satisfies PageHandle,
+  },
+  {
+    path: 'boas-vindas',
+    element: <WelcomePage />,
+    // The last step is the way to Upload.
+    handle: { uploadLink: 'never' } satisfies PageHandle,
+  },
+  {
+    path: 'identificacao',
+    element: <IdentityPage />,
+    handle: { uploadLink: 'always' } satisfies PageHandle,
   },
   {
     path: '*',
