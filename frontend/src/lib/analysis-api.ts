@@ -64,6 +64,9 @@ export type Analysis = {
   merchants: MerchantTotal[]
 }
 
+/** The names in the chart's months, whatever is filtered. */
+export type AnalysisOptions = { merchants: string[]; categories: string[]; tags: string[] }
+
 export type AnalysisView = {
   /** What was asked. The page can already be asking for something else. */
   filters: AnalysisFilters
@@ -72,14 +75,17 @@ export type AnalysisView = {
   /** Null without a statement, or when a filter names what does not exist. */
   analysis: (Analysis & { statement: AnalyzedStatement }) | null
   unknownFilter: UnknownFilter | null
+  /** What the filters offer. Null when it could not be read: the numbers do not need it. */
+  options: AnalysisOptions | null
 }
 
 const maxAttempts = 3
 
 /**
- * The statements and the analysis, always read together, like the Extrato's: an
- * import between the two answers would leave a menu, or a month "without a
- * statement", that the numbers deny. When they disagree, both are read again.
+ * The statements, the analysis and what its filters offer, always read together, so
+ * that the menus follow the chart. As in the Extrato, an import between the first two
+ * would leave a menu, or a month "without a statement", that the numbers deny. When
+ * those disagree, all are read again.
  */
 async function fetchAnalysisView(
   filters: AnalysisFilters,
@@ -88,13 +94,18 @@ async function fetchAnalysisView(
   for (let attempt = 0; attempt < maxAttempts; attempt++) {
     const statements = await request<ListedStatement[]>('/api/statements', {}, signal)
     const statement = findStatement(statements, filters.month)
-    const view = { filters, statements, analysis: null, unknownFilter: null }
+    const view = { filters, statements, analysis: null, unknownFilter: null, options: null }
     if (statement === null) return view
 
     const query = new URLSearchParams({ month: statement.month })
     if (filters.merchant !== null) query.set('merchant', filters.merchant)
     if (filters.category !== null) query.set('category', filters.category)
     if (filters.tag !== null) query.set('tag', filters.tag)
+    const reading = request<AnalysisOptions>(
+      `/api/analysis/filters?${new URLSearchParams({ month: statement.month })}`,
+      {},
+      signal,
+    ).catch(() => null)
     let analysis: Analysis
     try {
       analysis = await request(`/api/analysis?${query}`, {}, signal)
@@ -103,9 +114,11 @@ async function fetchAnalysisView(
       if (error.code === 'unknown_statement') continue
       const unknownFilter = unknownFilters[error.code]
       if (unknownFilter === undefined) throw error
-      return { ...view, unknownFilter }
+      return { ...view, unknownFilter, options: await reading }
     }
-    if (agrees(analysis, statement, statements)) return { ...view, analysis }
+    if (agrees(analysis, statement, statements)) {
+      return { ...view, analysis, options: await reading }
+    }
   }
   throw new ApiError('statement_changing', 'As faturas mudaram durante a leitura. Tente de novo.')
 }
@@ -134,9 +147,3 @@ export function analysisViewQuery(filters: AnalysisFilters) {
     queryFn: ({ signal }) => fetchAnalysisView(filters, signal),
   })
 }
-
-export const merchantsQuery = queryOptions({
-  queryKey: ['merchants'],
-  queryFn: async ({ signal }) =>
-    (await request<{ name: string }[]>('/api/merchants', {}, signal)).map(({ name }) => name),
-})

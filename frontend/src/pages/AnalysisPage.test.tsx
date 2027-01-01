@@ -8,7 +8,7 @@ import { handOver } from '@/lib/file-handover'
 import { createQueryClient } from '@/lib/query-client'
 import type { Group } from '@/lib/transactions-api'
 import { routes } from '@/routes'
-import { analyzed } from './analysis-fakes'
+import { analyzed, offered } from './analysis-fakes'
 import { group, line, summary } from './statement-fakes'
 
 // An invented API that filters like the real one, as far as these tests need. The
@@ -40,21 +40,23 @@ let override: (path: string, params: URLSearchParams) => Reply | undefined
 let isHeld: boolean
 let held: { path: string; params: URLSearchParams; release: () => Promise<void> }[]
 let requests: { method: string; path: string; params: URLSearchParams }[]
-let merchantNames: string[]
+let extraMerchants: string[]
 
 const refusal = (code: string, status = 404) => ({ body: { code, detail: 'Recusado.' }, status })
 
 function reply(path: string, params: URLSearchParams): Reply {
   const other = override(path, params)
   if (other) return other
-  const names = (list: string[]) => ({ body: list.map((name) => ({ name })) })
   if (path === '/api/statements') {
     const months = Object.keys(store).sort().reverse()
     return { body: months.map((month) => summary(month, store[month])) }
   }
-  if (path === '/api/categories') return names(['Ajustes', 'Educação', 'Mercado', 'Outros'])
-  if (path === '/api/tags') return names(['curso', 'feira'])
-  if (path === '/api/merchants') return names(merchantNames)
+  if (path === '/api/analysis/filters') {
+    const month = params.get('month')
+    if (month !== null && !store[month]) return refusal('unknown_statement')
+    const options = offered(store, month)
+    return { body: { ...options, merchants: [...extraMerchants, ...options.merchants] } }
+  }
   if (path === '/api/statements/preview') return refusal('invalid_file', 422)
   if (path !== '/api/analysis') return refusal('unexpected')
   if (!store[params.get('month')!]) return refusal('unknown_statement')
@@ -67,7 +69,7 @@ function reply(path: string, params: URLSearchParams): Reply {
 beforeEach(() => {
   vi.useFakeTimers({ shouldAdvanceTime: true })
   store = { '2027-03': marchGroups(), '2027-02': february() }
-  merchantNames = ['Armazém Sul', 'Editora Lumen', 'Oficina Trilho', 'Quitanda da Vila', 'Quitanda do Porto']
+  extraMerchants = []
   override = () => undefined
   isHeld = false
   held = []
@@ -369,7 +371,7 @@ describe('filtros', () => {
   })
 
   test('o estabelecimento também, com busca sem acento e pelo teclado', async () => {
-    merchantNames = [...Array.from({ length: 300 }, (_, i) => `Comércio ${i}`), 'Editora Lúmen', ...merchantNames]
+    extraMerchants = [...Array.from({ length: 300 }, (_, i) => `Comércio ${i}`), 'Editora Lúmen']
     const { url } = await open()
     expect(merchantButton().textContent).toBe('Todos os estabelecimentos')
     merchantButton().focus()
@@ -490,6 +492,126 @@ describe('filtros', () => {
   })
 })
 
+describe('opções dos filtros', () => {
+  const optionsOf = () => screen.getAllByRole('option').map((option) => option.textContent)
+  async function menu(name: 'Estabelecimento' | 'Categoria' | 'Tag') {
+    if (name === 'Estabelecimento') await act(async () => fireEvent.click(merchantButton()))
+    else fireEvent.keyDown(select(name), { key: 'Enter' })
+    await settle(20)
+    const [, ...found] = optionsOf()
+    await act(async () => fireEvent.keyDown(document.activeElement!, { key: 'Escape' }))
+    await settle(20)
+    return found
+  }
+  const menus = async () => [await menu('Estabelecimento'), await menu('Categoria'), await menu('Tag')]
+  const old = () => [
+    group(line('Hotel Lua', 9000, { month: '2026-05', category: 'Lazer', tags: ['praia'] })),
+  ]
+  const recent = [
+    ['Armazém Sul', 'Editora Lumen', 'Oficina Trilho', 'Quitanda da Vila', 'Quitanda do Porto'],
+    ['Ajustes', 'Educação', 'Mercado', 'Outros'],
+    ['curso', 'feira'],
+  ]
+
+  test('são só as dos meses do gráfico, e mudam com ele', async () => {
+    store['2026-05'] = old()
+    await open()
+    expect(await menus()).toEqual(recent)
+    await choose('Fatura', 'Fatura de fevereiro de 2027')
+    expect(await menus()).toEqual(recent)
+    await choose('Fatura', 'Fatura de maio de 2026')
+    expect(await menus()).toEqual([['Hotel Lua'], ['Lazer'], ['praia']])
+  })
+
+  test('não encolhem com os outros filtros', async () => {
+    await open('/?estabelecimento=Armaz%C3%A9m+Sul&categoria=Outros')
+    expect(await menus()).toEqual(recent)
+  })
+
+  test('ao trocar de mês, as antigas ficam até as novas chegarem', async () => {
+    store['2026-05'] = old()
+    await open()
+    isHeld = true
+    await choose('Fatura', 'Fatura de maio de 2026')
+    expect(await menus()).toEqual(recent)
+    isHeld = false
+    for (let next = held.shift(); next; next = held.shift()) await next.release()
+    expect(await menu('Tag')).toEqual(['praia'])
+  })
+
+  test('o filtro escolhido fica, mesmo fora desses meses, e dá para tirar', async () => {
+    store['2026-05'] = old()
+    const { url } = await open('/?estabelecimento=Hotel+Lua&categoria=Lazer&tag=praia')
+    expect(merchantButton().textContent).toBe('Hotel Lua')
+    expect(select('Categoria').textContent).toBe('Lazer')
+    expect(select('Tag').textContent).toBe('praia')
+    expect(status()).toBe('Nenhum lançamento com estes filtros')
+    await choose('Categoria', 'Todas as categorias')
+    expect(url()).toBe('estabelecimento=Hotel Lua&tag=praia')
+    await press('Limpar filtros')
+    expect(url()).toBe('')
+    expect(await menus()).toEqual(recent)
+  })
+
+  test('mudam junto com o gráfico, também quando outro programa importa', async () => {
+    await open()
+    store['2027-04'] = [group(line('Loja Prisma', 1000, { month: '2027-04', category: 'Vestuário', tags: ['nova'] }))]
+    await choose('Tag', 'feira')
+    expect(texts('Mês a mês')[2]).toMatch(/^abril de 2027/)
+    expect(await menu('Estabelecimento')).toContain('Loja Prisma')
+    expect(await menu('Categoria')).toContain('Vestuário')
+    expect(await menu('Tag')).toEqual(['curso', 'feira', 'nova'])
+  })
+
+  test('voltam quando tentar de novo funciona', async () => {
+    override = () => refusal('database_busy', 503)
+    await open()
+    expect(await menu('Tag')).toEqual(['Não foi possível carregar a lista'])
+    override = () => undefined
+    await press('Tentar de novo')
+    expect(await menus()).toEqual(recent)
+  })
+
+  test('o estabelecimento fora desses meses está no menu, marcado', async () => {
+    store['2026-05'] = old()
+    const { url } = await open('/?estabelecimento=Hotel+Lua')
+    await act(async () => fireEvent.click(merchantButton()))
+    await settle(20)
+    const own = screen.getByRole('option', { name: 'Hotel Lua' })
+    expect(own.getAttribute('data-checked')).toBe('true')
+    expect(own.getAttribute('aria-selected')).toBe('true')
+    await act(async () => fireEvent.click(screen.getByRole('option', { name: /^Todos os/ })))
+    await settle(20)
+    expect(url()).toBe('')
+    expect(await menu('Estabelecimento')).toEqual(recent[0])
+  })
+
+  test('com um filtro que não existe, os menus continuam', async () => {
+    await open('/?tag=extinta')
+    expect(await menu('Categoria')).toEqual(recent[1])
+    await choose('Tag', 'feira')
+    expect(total()).toBe('R$ 72,29')
+  })
+
+  test('se não carregam, avisam, e o resto da página funciona', async () => {
+    override = (path) => (path === '/api/analysis/filters' ? refusal('database_busy', 503) : undefined)
+    await open()
+    expect(total()).toBe('R$ 290,09')
+    expect(await menu('Tag')).toEqual(['Não foi possível carregar a lista'])
+    await act(async () => fireEvent.click(merchantButton()))
+    await settle(20)
+    expect(screen.getByText('Não foi possível carregar a lista')).toBeTruthy()
+  })
+
+  test('sem estabelecimentos nestes meses, diz isso', async () => {
+    store = { '2027-03': marchGroups().slice(-1) }
+    await open()
+    await act(async () => fireEvent.click(merchantButton()))
+    await settle(20)
+    expect(screen.getByText('Nenhum estabelecimento nestes meses')).toBeTruthy()
+  })
+})
+
 describe('"Categorizar"', () => {
   test.each([
     ['/', '/extrato?mes=2027-03&sem-categoria=1'],
@@ -585,7 +707,7 @@ describe('erros e atualização', () => {
     }
     requests = []
     await comeBack()
-    expect(requests.map(({ path }) => path).filter((path) => /statements|analysis/.test(path))).toEqual([
+    expect(requests.map(({ path }) => path).filter((path) => /(statements|analysis)$/.test(path))).toEqual([
       '/api/statements', '/api/analysis', '/api/statements', '/api/analysis',
     ])
     check()

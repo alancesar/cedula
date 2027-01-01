@@ -153,7 +153,13 @@ export function AnalysisPage() {
               )
             )}
 
-            <AnalysisFilterBar filters={filters} onChange={change} refs={refs}>
+            <AnalysisFilterBar
+              filters={filters}
+              options={data?.options ?? undefined}
+              isError={data ? data.options === null : error !== null}
+              onChange={change}
+              refs={refs}
+            >
               {analysis && analysis.uncategorized.pending_count > 0 && (
                 <p className={cn('flex items-center gap-3.5 text-sm font-medium', dimmed)}>
                   <span>{pendingText(analysis.uncategorized)}</span>
