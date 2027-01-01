@@ -64,7 +64,7 @@ export type Analysis = {
   merchants: MerchantTotal[]
 }
 
-/** The names in the chart's months, whatever is filtered. */
+/** The names in the chosen month, whatever is filtered. */
 export type AnalysisOptions = { merchants: string[]; categories: string[]; tags: string[] }
 
 export type AnalysisView = {
@@ -83,7 +83,7 @@ const maxAttempts = 3
 
 /**
  * The statements, the analysis and what its filters offer, always read together, so
- * that the menus follow the chart. As in the Extrato, an import between the first two
+ * that the menus follow the chosen month. As in the Extrato, an import between the first two
  * would leave a menu, or a month "without a statement", that the numbers deny. When
  * those disagree, all are read again.
  */

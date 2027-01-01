@@ -189,9 +189,9 @@ São decorativos: `aria-hidden` no SVG, e o total continua como texto de verdade
   - Substituir fatura e remover categoria ficam só na página. Nenhum site acessa as ferramentas.
   - Pronto quando: um cliente MCP confere, importa, categoriza e resume uma fatura, com os mesmos totais da página.
 
-- [x] **19. Limitar os filtros da Análise aos meses do gráfico** (Blocked by: 14)
-  - Os menus de estabelecimento, categoria e tag listam só o que aparece nesses meses. Escolher um filtro não encolhe os outros, e o filtro ativo nunca some.
-  - Pronto quando: toda opção dos menus encontra algum lançamento nos meses do gráfico.
+- [x] **19. Limitar os filtros da Análise ao mês escolhido** (Blocked by: 14)
+  - Os menus de estabelecimento, categoria e tag listam só o que aparece no mês escolhido. Escolher um filtro não encolhe os outros, e o filtro ativo nunca some.
+  - Pronto quando: toda opção dos menus encontra algum lançamento no mês escolhido.
 
 ## Fora da V1
 

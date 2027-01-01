@@ -103,7 +103,7 @@ class Analysis(BaseModel):
 
 
 class FilterOptions(BaseModel):
-    """The names that appear in the months of the chart."""
+    """The names that appear in the chosen month."""
 
     merchants: list[str]
     categories: list[str]
@@ -126,8 +126,10 @@ def read_filter_options(session: SessionDep, month: str | None = None) -> Filter
 
 def filter_options(session: Session, month: date | None) -> FilterOptions:
     """Whatever the other filters are. The caller owns the transaction."""
-    _, _, window = _months(session, month)
-    groups = matching_groups(session, Filters(), window)
+    _, chosen, _ = _months(session, month)
+    if chosen is None:
+        return FilterOptions(merchants=[], categories=[], tags=[])
+    groups = matching_groups(session, Filters(), [chosen])
     lines = [line for group in groups for line in group.lines]
     # As the filters match: the IOF by its purchase's merchant and its own category.
     merchants = {group.main.merchant for group in groups} - {None}

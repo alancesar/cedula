@@ -23,7 +23,7 @@ export function MerchantPicker({
   const [text, setText] = useState('')
   const { popover } = usePicker(false, () => {}, () => setText(''))
   const names = data ?? []
-  // The one that is on can be from outside the chart's months.
+  // The one that is on can be from another month.
   const listed = value === null || names.includes(value) ? names : [value, ...names]
   const found = findNames(listed, text)
 
