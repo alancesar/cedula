@@ -16,6 +16,7 @@ from app.database import SessionDep
 from app.editing import change_category, change_tags
 from app.listing import (
     Filters,
+    Group,
     Line,
     list_transactions,
     matched_counts,
@@ -151,13 +152,7 @@ def read_transactions(session: SessionDep, filters: FiltersDep) -> TransactionLi
     return TransactionList(
         total_cents=counts.total_cents,
         matched_count=counts.transaction_count,
-        transactions=[
-            TransactionView(
-                **_line_values(group.main),
-                iofs=[LineView(**_line_values(iof)) for iof in group.iofs],
-            )
-            for group in groups
-        ],
+        transactions=[view_group(group) for group in groups],
     )
 
 
@@ -181,6 +176,13 @@ def update_tags(edit: TagsEdit, session: SessionDep) -> TagsResult:
     with session.begin():
         changed = change_tags(session, edit.refs, edit.add, edit.remove)
     return TagsResult(changed_count=changed)
+
+
+def view_group(group: Group) -> TransactionView:
+    return TransactionView(
+        **_line_values(group.main),
+        iofs=[LineView(**_line_values(iof)) for iof in group.iofs],
+    )
 
 
 def _line_values(line: Line) -> dict:

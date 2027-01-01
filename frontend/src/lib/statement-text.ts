@@ -49,6 +49,14 @@ export function transactionsText(count: number): string {
   return `${count} ${count === 1 ? 'lançamento' : 'lançamentos'}`
 }
 
+/** What is left to do after an import. */
+export function pendingText(uncategorizedCount: number): string {
+  if (uncategorizedCount === 0) return 'Nenhum lançamento ficou sem categoria.'
+  return uncategorizedCount === 1
+    ? '1 lançamento está sem categoria.'
+    : `${uncategorizedCount} lançamentos estão sem categoria.`
+}
+
 /** Why the counts by category do not add up to all the transactions. */
 export function paymentsText(paymentCount: number, transactionCount: number): string | null {
   if (paymentCount === 0) return null

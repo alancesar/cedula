@@ -1,6 +1,6 @@
 from collections import defaultdict
-from collections.abc import Sequence
-from dataclasses import dataclass
+from collections.abc import Mapping, Sequence, Set
+from dataclasses import dataclass, replace
 from datetime import date
 
 from sqlalchemy import bindparam, delete, insert, select, update
@@ -18,7 +18,7 @@ from app.models import (
     TransactionType,
     transaction_tags,
 )
-from app.refs import make_ref
+from app.refs import make_ref, stale_transactions
 from app.tags import clean_tags, tag_key, unknown_tag
 
 
@@ -48,58 +48,120 @@ class CategoryChange:
     older_other_category: list[str]
 
 
+@dataclass(frozen=True, slots=True)
+class OlderTransaction:
+    """Another purchase of a merchant that was changed, left as it was."""
+
+    ref: str
+    merchant: str
+    # What the merchant's next imports will get, and not what this one has.
+    remembered: str | None
+    is_uncategorized: bool
+
+
+@dataclass(frozen=True, slots=True)
+class CategoryChanges:
+    # In the order of the changes.
+    changed_counts: list[int]
+    older: list[OlderTransaction]
+
+
 def change_category(
     session: Session, refs: Sequence[str], category: str | None
 ) -> CategoryChange:
-    """Sets or, with None, removes the category of the transactions.
+    """One change, by the rules of `change_categories`."""
+    done = change_categories(session, [(refs, category)])
+    [changed_count] = done.changed_counts
+    return CategoryChange(
+        changed_count=changed_count,
+        older_uncategorized=[each.ref for each in done.older if each.is_uncategorized],
+        older_other_category=[
+            each.ref for each in done.older if not each.is_uncategorized
+        ],
+    )
 
-    The purchases' IOF lines and the merchants' memory follow. So do the refunds
-    without a category or with the one that their purchase had: another one was the
-    user's choice. The caller owns the transaction, which must be new.
+
+def change_categories(
+    session: Session, changes: Sequence[tuple[Sequence[str], str | None]]
+) -> CategoryChanges:
+    """Sets or, with None, removes the category of the transactions of each change.
+
+    The purchases' IOF lines and the merchants' memory follow; between two changes of
+    a merchant, the last one is remembered. So do the refunds without a category or
+    with the one that their purchase had: another one was the user's choice, and so
+    is the one that these changes give. No ref can be in two changes. The caller owns
+    the transaction, which must be new.
     """
     take_write_lock(session)
     stored = _load(session)
-    chosen = _choose(stored, refs)
-    category_id = None if category is None else find_category(session, category)
+    chosen_ids = [{each.id for each in _choose(stored, refs)} for refs, _ in changes]
+    all_chosen = set().union(*chosen_ids)
 
-    chosen_ids = {transaction.id for transaction in chosen}
-    followers = _following_refunds(stored, chosen_ids)
-    changed = [
-        transaction
-        for transaction in stored
-        if (
-            transaction.id in chosen_ids
-            or transaction.iof_source_id in chosen_ids
-            or transaction.id in followers
-        )
-        and transaction.category_id != category_id
-    ]
-    if changed:
-        session.execute(
-            update(Transaction),
-            [{"id": each.id, "category_id": category_id} for each in changed],
-        )
-    merchant_ids = {each.merchant_id for each in chosen} - {None}
-    if merchant_ids:
+    handled = set(all_chosen)
+    remembered: dict[int, tuple[str | None, int | None]] = {}
+    changed_counts = []
+    for ids, (_, category) in zip(chosen_ids, changes, strict=True):
+        category_id = None if category is None else find_category(session, category)
+        followers = _following_refunds(stored, ids) - all_chosen
+        handled |= followers
+        changed = {
+            transaction.id
+            for transaction in stored
+            if (
+                transaction.id in ids
+                or transaction.iof_source_id in ids
+                or transaction.id in followers
+            )
+            and transaction.category_id != category_id
+        }
+        if changed:
+            session.execute(
+                update(Transaction),
+                [{"id": id_, "category_id": category_id} for id_ in changed],
+            )
+            stored = [
+                replace(each, category_id=category_id) if each.id in changed else each
+                for each in stored
+            ]
+        for each in stored:
+            if each.id in ids and each.merchant_id is not None:
+                remembered[each.merchant_id] = category, category_id
+        changed_counts.append(len(changed))
+
+    if remembered:
         session.execute(
             update(Merchant),
-            [{"id": id_, "category_id": category_id} for id_ in merchant_ids],
+            [
+                {"id": id_, "category_id": category_id}
+                for id_, (_, category_id) in remembered.items()
+            ],
         )
+    return CategoryChanges(changed_counts, _older(session, stored, remembered, handled))
 
-    older = [
-        transaction
-        for transaction in reversed(stored)
-        if transaction.merchant_id in merchant_ids
-        and transaction.id not in chosen_ids | followers
-        and transaction.category_id != category_id
-    ]
-    return CategoryChange(
-        changed_count=len(changed),
-        older_uncategorized=[each.ref for each in older if each.category_id is None],
-        older_other_category=[
-            each.ref for each in older if each.category_id is not None
-        ],
-    )
+
+def _older(
+    session: Session,
+    stored: Sequence[_Stored],
+    remembered: Mapping[int, tuple[str | None, int | None]],
+    handled: Set[int],
+) -> list[OlderTransaction]:
+    """The same merchants' others whose category is not the remembered one."""
+    names = dict(session.execute(select(Merchant.id, Merchant.name)).all())
+    older = []
+    for each in reversed(stored):
+        if each.merchant_id not in remembered or each.id in handled:
+            continue
+        category, category_id = remembered[each.merchant_id]
+        if each.category_id != category_id:
+            older.append(
+                OlderTransaction(
+                    each.ref,
+                    names[each.merchant_id],
+                    category,
+                    each.category_id is None,
+                )
+            )
+    return older
 
 
 def _following_refunds(stored: Sequence[_Stored], chosen_ids: set[int]) -> set[int]:
@@ -240,12 +302,7 @@ def _choose(stored: Sequence[_Stored], refs: Sequence[str]) -> list[_Stored]:
     """The transactions of the refs, or an error if any cannot be edited."""
     by_ref = {transaction.ref: transaction for transaction in stored}
     if not all(ref in by_ref for ref in refs):
-        raise ApiError(
-            409,
-            "stale_transactions",
-            "Os lançamentos mudaram desde que a página foi carregada. "
-            "Atualize a página e tente de novo.",
-        )
+        raise stale_transactions()
     chosen = [by_ref[ref] for ref in refs]
     if any(each.type is TransactionType.PAYMENT for each in chosen):
         raise ApiError(

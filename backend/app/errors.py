@@ -62,14 +62,14 @@ async def _on_http_error(request: Request, error: HTTPException) -> Response:
 def _on_database_error(
     request: Request, error: IntegrityError | OperationalError
 ) -> JSONResponse:
-    known = _known_database_error(error.orig)
+    known = known_database_error(error.orig)
     if known is None:
         # Anything else is a bug: it goes on to be logged and answered as a 500.
         raise error
     return _on_api_error(request, known)
 
 
-def _known_database_error(error: BaseException | None) -> ApiError | None:
+def known_database_error(error: BaseException | None) -> ApiError | None:
     if not isinstance(error, sqlite3.Error):
         return None
     if error.sqlite_errorcode == sqlite3.SQLITE_CONSTRAINT_UNIQUE:

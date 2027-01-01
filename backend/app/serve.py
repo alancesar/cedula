@@ -11,6 +11,7 @@ from starlette.datastructures import MutableHeaders
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from app.main import create_app
+from app.mcp_server import PATH as MCP_PATH
 
 HOST = "127.0.0.1"
 PORT = 8000
@@ -23,7 +24,7 @@ class PageRules:
     """What `FastAPI.frontend` leaves open: which addresses are pages, and caching.
 
     It answers any unknown address with the page when the browser accepts HTML,
-    which includes `/api/...` and a missing file opened in the address bar.
+    which includes `/api/...`, `/mcp` and a missing file opened in the address bar.
     """
 
     def __init__(self, app: ASGIApp) -> None:
@@ -36,7 +37,10 @@ class PageRules:
 
         parts = [part for part in scope["path"].split("/") if part]
         folder = parts[0] if parts else ""
-        if folder in ("api", "assets") or (parts and "." in parts[-1]):
+        # The address of the MCP server itself needs the Accept, and never falls back.
+        if scope["path"] != MCP_PATH and (
+            folder in ("api", "mcp", "assets") or (parts and "." in parts[-1])
+        ):
             # Without Accept, FastAPI does not fall back to the page.
             headers = [pair for pair in scope["headers"] if pair[0] != b"accept"]
             scope = {**scope, "headers": headers}
@@ -45,7 +49,7 @@ class PageRules:
             if (
                 message["type"] == "http.response.start"
                 and message["status"] in (200, 206, 304)
-                and folder != "api"
+                and folder not in ("api", "mcp")
             ):
                 # Vite puts a hash in the name of everything in assets/.
                 MutableHeaders(scope=message)["Cache-Control"] = (

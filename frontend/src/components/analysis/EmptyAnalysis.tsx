@@ -3,23 +3,24 @@ import { useNavigate } from 'react-router'
 import { InklessNote } from '@/components/cedula/Cedula'
 import { Button } from '@/components/ui/button'
 import { handOver } from '@/lib/file-handover'
-import { singleFile, useFileDrop } from '@/lib/use-file-drop'
+import { droppedFiles, useFileDrop } from '@/lib/use-file-drop'
 import { cn } from '@/lib/utils'
 
 /**
- * Before the first statement. The file goes on to Upload, which previews it: nothing
+ * Before the first statement. The files go on to Upload, which previews them: nothing
  * is imported from here.
  */
 export function EmptyAnalysis({ title }: { title: string }) {
   const navigate = useNavigate()
   const inputRef = useRef<HTMLInputElement>(null)
   const [problem, setProblem] = useState<string | null>(null)
-  const open = (file: File) => void navigate('/enviar-fatura', { state: handOver(file) })
-  const isDragging = useFileDrop((files) => {
-    const dropped = singleFile(files)
-    if (dropped === null) return
-    if ('problem' in dropped) setProblem(dropped.problem)
-    else open(dropped.file)
+  function open(files: File[]) {
+    if (files.length > 0) void navigate('/enviar-fatura', { state: handOver(files) })
+  }
+  const isDragging = useFileDrop((dropped) => {
+    const result = droppedFiles(dropped)
+    if ('problem' in result) setProblem(result.problem)
+    else open(result.files)
   })
 
   return (
@@ -36,16 +37,14 @@ export function EmptyAnalysis({ title }: { title: string }) {
             ref={inputRef}
             type="file"
             accept=".ofx"
+            multiple
             className="hidden"
-            onChange={({ currentTarget }) => {
-              const file = currentTarget.files?.[0]
-              if (file) open(file)
-            }}
+            onChange={({ currentTarget }) => open([...(currentTarget.files ?? [])])}
           />
           <Button size="lg" onClick={() => inputRef.current?.click()}>
             Escolher arquivo OFX
           </Button>
-          <p className="text-muted-foreground">ou solte o arquivo aqui</p>
+          <p className="text-muted-foreground">ou solte um ou mais arquivos aqui</p>
         </div>
         {problem && (
           <p role="alert" className="text-sm/[22px] font-medium text-destructive">

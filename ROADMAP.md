@@ -1,6 +1,6 @@
 # Roadmap da V1
 
-Atualizado em 31/12/2026. Estado: desenho das telas pronto, esqueleto do projeto, modelo do banco, leitura do OFX, interpretação dos lançamentos, importação pela API, estrutura visual das páginas, componentes da Cédula, tela de Upload, API de lançamentos, tela do Extrato, com consulta e categorização, tela de Categorias, cálculo da análise pela API, tela de Análise, execução com um comando e validação com as faturas reais prontos (itens 1 a 16).
+Atualizado em 31/12/2026. Estado: desenho das telas pronto, esqueleto do projeto, modelo do banco, leitura do OFX, interpretação dos lançamentos, importação pela API, estrutura visual das páginas, componentes da Cédula, tela de Upload, API de lançamentos, tela do Extrato, com consulta e categorização, tela de Categorias, cálculo da análise pela API, tela de Análise, execução com um comando e validação com as faturas reais prontos (itens 1 a 16), envio de várias faturas de uma vez (item 17) e servidor MCP para agentes (item 18).
 
 ## Como usar este arquivo
 
@@ -18,7 +18,7 @@ Todas decididas em 29/12/2026.
 | D1 | Ao remover uma categoria, o que acontece com os lançamentos dela? | 12 | Ficam sem categoria (é o que está desenhado) |
 | D2 | A categoria Ajustes pode ser renomeada ou removida? O sistema a usa em "Ajuste a crédito". | 12 | Pode ser renomeada, não removida (o desenho hoje mostra "Remover", que não deve aparecer para ela) |
 | D3 | O projeto terá repositório no GitHub? | 1 | Sim, privado, com um PR por item |
-| D4 | Dependências fora do resumo: React Router e TanStack Query no front; pytest, httpx e Ruff no back; Vitest e Testing Library nos testes do front. | 1 | Aprovadas, junto com o que o shadcn/ui instala (Radix, lucide-react, class-variance-authority, clsx, tailwind-merge) e as fontes pelo @fontsource. No item 1, o httpx2 substituiu o httpx e o cn substituiu clsx + tailwind-merge; também aprovados: uvicorn, oxlint, jsdom, @testing-library/dom, @vitejs/plugin-react, @tailwindcss/vite, @types/react, @types/react-dom, @types/node, shadcn e tw-animate-css. No item 11, o cmdk, que o shadcn/ui usa no menu com busca. Qualquer outra pede aprovação |
+| D4 | Dependências fora do resumo: React Router e TanStack Query no front; pytest, httpx e Ruff no back; Vitest e Testing Library nos testes do front. | 1 | Aprovadas, junto com o que o shadcn/ui instala (Radix, lucide-react, class-variance-authority, clsx, tailwind-merge) e as fontes pelo @fontsource. No item 1, o httpx2 substituiu o httpx e o cn substituiu clsx + tailwind-merge; também aprovados: uvicorn, oxlint, jsdom, @testing-library/dom, @vitejs/plugin-react, @tailwindcss/vite, @types/react, @types/react-dom, @types/node, shadcn e tw-animate-css. No item 11, o cmdk, que o shadcn/ui usa no menu com busca. No item 18, o mcp, SDK oficial do protocolo. Qualquer outra pede aprovação |
 
 ## Design
 
@@ -176,6 +176,18 @@ São decorativos: `aria-hidden` no SVG, e o total continua como texto de verdade
   - Com uma segunda fatura, responder o que o resumo deixou em aberto: se o `FITID` e a descrição das parcelas se mantêm entre faturas.
   - Resposta: as parcelas de uma compra mantêm o `FITID`. As seguintes passam a herdar a categoria da primeira por ele, e estornos e descontos por antecipação, a da compra.
   - Pronto quando: os números batem com a fatura do Nubank e o `RESUMO.md` registra a resposta.
+
+## Depois da V1
+
+- [x] **17. Enviar várias faturas de uma vez** (Blocked by: 8)
+  - Escolher ou soltar vários arquivos, no Upload e na Análise vazia, conferir em uma lista e importar com um clique. Com um arquivo só, a tela não muda.
+  - Cada substituição é marcada na sua linha. Arquivos idênticos ou do mesmo mês não são resolvidos em silêncio.
+  - Pronto quando: um lote com faturas novas, repetidas, inválidas e a substituir importa só o que foi confirmado.
+
+- [x] **18. Atender agentes por MCP** (Blocked by: 9, 13)
+  - Servidor em `/mcp`, junto da API, com ferramentas para ler e resumir gastos, editar em lote e importar faturas novas.
+  - Substituir fatura e remover categoria ficam só na página. Nenhum site acessa as ferramentas.
+  - Pronto quando: um cliente MCP confere, importa, categoriza e resume uma fatura, com os mesmos totais da página.
 
 ## Fora da V1
 

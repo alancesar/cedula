@@ -27,6 +27,7 @@
   <a href="#telas">Telas</a> ·
   <a href="#o-que-ela-faz">O que ela faz</a> ·
   <a href="#começar">Começar</a> ·
+  <a href="#usar-com-um-agente">Usar com um agente</a> ·
   <a href="#seus-dados">Seus dados</a> ·
   <a href="#por-dentro">Por dentro</a> ·
   <a href="#desenvolvimento">Desenvolvimento</a>
@@ -53,6 +54,7 @@
 - **Entende a fatura**: as parcelas e os estornos recebem a categoria da compra, e o IOF fica ligado a ela.
 - **Organiza rápido**: busca, filtros, tags e edição de vários lançamentos de uma vez.
 - **Mostra o mês**: gastos por categoria, comparação com o mês anterior, evolução e maiores estabelecimentos.
+- **Aceita um agente**: um servidor MCP local, se você quiser, para perguntar sobre os gastos, categorizar em lote e importar faturas.
 - **Não adivinha com dinheiro**: o que é ambíguo fica sem ligação, ou é recusado com um aviso claro.
 
 ## Começar
@@ -93,7 +95,8 @@ novo.
 ### Primeiro uso
 
 1. Tenha o arquivo da fatura **fechada**, em OFX.
-2. Em **Enviar fatura**, escolha o arquivo, confira o mês sugerido e importe.
+2. Em **Enviar fatura**, escolha o arquivo, confira o mês sugerido e importe. Dá
+   para escolher várias faturas de uma vez e conferir todas em uma lista.
 3. No **Extrato**, dê uma categoria a cada lançamento e, se quiser, tags. Nas
    próximas faturas, os estabelecimentos já categorizados vêm preenchidos.
 4. Na **Análise**, veja o mês por categoria, a evolução e os maiores
@@ -105,10 +108,38 @@ O total soma tudo o que foi gasto na fatura. Se você pagou uma parte antes do
 fechamento, ele fica maior que o do aplicativo do banco, que já desconta esse
 pagamento.
 
+## Usar com um agente
+
+A Cédula também é um servidor [MCP](https://modelcontextprotocol.io), em
+<http://127.0.0.1:8000/mcp>, enquanto `make run` estiver aberto. No Claude Code,
+conecte uma vez:
+
+```sh
+claude mcp add --scope user --transport http cedula http://127.0.0.1:8000/mcp
+```
+
+Outros clientes servem, se rodarem neste computador e aceitarem MCP por HTTP. Um
+serviço na nuvem, como o claude.ai, não alcança este endereço.
+
+Exemplos do que pedir:
+
+- "Quanto gastei por categoria nos últimos três meses? O que mais cresceu?"
+- "Sugira uma categoria para cada lançamento sem categoria e aplique as que eu aprovar."
+- "Marque os lançamentos do hotel com a tag férias."
+- "Importe a fatura que está em `/caminho/da/fatura.ofx`."
+
+O agente informa o caminho do arquivo, e a Cédula o lê: um anexo de e-mail precisa
+ser salvo no computador antes. Substituir uma fatura e remover uma categoria só são
+possíveis na página.
+
+> **Atenção:** o que o agente consulta, como estabelecimentos, datas e valores, vai
+> para o serviço do modelo que ele usa. Sem um agente conectado, nada sai.
+
 ## Seus dados
 
 Tudo fica em um arquivo, `data/cedula.db`, que o Git ignora. A aplicação não
-envia seus dados para lugar nenhum. O arquivo não é cifrado: quem tem acesso à sua
+envia seus dados para lugar nenhum; um agente que você conectar envia o que consultar
+(veja [Usar com um agente](#usar-com-um-agente)). O arquivo não é cifrado: quem tem acesso à sua
 conta neste computador consegue lê-lo.
 
 > **Atenção:** `git clean -fdx` e apagar a pasta do projeto apagam o banco de dados.
@@ -166,12 +197,13 @@ flowchart LR
         UNDER --> DB[("SQLite<br>data/cedula.db")]
         DB <--> API["API<br>FastAPI"]
         API <--> WEB["Página<br>React"]
+        API <--> AGENT["Agente<br>MCP, opcional"]
     end
 ```
 
 | Caminho | O que tem |
 |---|---|
-| [`backend/`](backend) | API, leitura do OFX, regras de interpretação e migrações do banco |
+| [`backend/`](backend) | API, servidor MCP, leitura do OFX, regras de interpretação e migrações do banco |
 | [`frontend/`](frontend) | Página: React, Vite, Tailwind CSS e shadcn/ui |
 | [`docs/`](docs) | Decisões técnicas, ícones e telas |
 

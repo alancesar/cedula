@@ -12,6 +12,7 @@ Aplicação local para entender para onde foi o dinheiro do cartão de crédito.
 - Só gastos.
 - Upload, categorização e tags manuais, extrato e análise.
 - Execução local, sem autenticação.
+- Depois da V1, acesso opcional por um agente, pelo servidor MCP local.
 
 Fica para depois: entradas, salários e rendas (V2); mais cartões (V2); orçamento e metas; projeção de parcelas futuras; LLM local; autenticação; Docker; Postgres.
 
@@ -53,12 +54,19 @@ Fica para depois: entradas, salários e rendas (V2); mais cartões (V2); orçame
 
 ## Telas (para o Paper)
 
-1. **Upload**: escolha do arquivo, mês sugerido, confirmação, aviso de duplicado ou de substituição.
+1. **Upload**: escolha de um ou mais arquivos, mês sugerido, confirmação, aviso de duplicado ou de substituição. Com vários, uma lista única; cada substituição é marcada na sua linha.
 2. **Extrato**: tabela como a fatura, com filtros, edição de categoria e tags (individual e em lote) e IOF agrupado.
 3. **Análise**: distribuição do mês por categoria e evolução mês a mês, com filtros por estabelecimento, categoria e tag.
 4. **Categorias**: criar, renomear e remover.
 
 Estados que valem desenhar: nenhuma fatura importada, lançamentos sem categoria, um único mês no gráfico de evolução.
+
+## Agente (MCP)
+
+- Ferramentas para analisar gastos, editar categorias e tags em lote, criar e renomear categorias e importar faturas novas, com as mesmas regras das telas.
+- A fatura é enviada pelo caminho do arquivo neste computador, e só é importado o arquivo que foi conferido na prévia.
+- Substituir fatura e remover categoria ficam só na página.
+- Só este computador acessa. O que o agente consulta vai para o serviço do modelo que ele usa; por isso, conectar é escolha do usuário.
 
 ## Stack
 
