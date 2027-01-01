@@ -13,11 +13,11 @@ function chartMonths(store: Record<string, Group[]>, month: string): string[] {
   return months.filter((each) => each >= addMonths(last, -5) && each <= last)
 }
 
-/** What the filters offer: whatever the chart's months have. */
+/** What the filters offer: whatever the chosen month has. */
 export function offered(store: Record<string, Group[]>, month: string | null): AnalysisOptions {
   const newest = Object.keys(store).sort().at(-1)
   if (newest === undefined) return { merchants: [], categories: [], tags: [] }
-  const groups = chartMonths(store, month ?? newest).flatMap((each) => store[each])
+  const groups = store[month ?? newest] ?? []
   const lines = groups.flatMap((each) => [each, ...each.iofs])
   const names = (all: (string | null)[]) =>
     [...new Set(all)].filter((name) => name !== null).sort((one, other) => one.localeCompare(other))

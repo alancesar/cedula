@@ -860,13 +860,15 @@ def test_an_analysis_during_a_replacement_is_whole(client, attempt):
 
 
 def offered(client, **params) -> dict[str, list[str]]:
-    """The options, after checking them one by one against the chart."""
+    """The options, after checking them one by one against the chosen month."""
     response = client.get(OPTIONS, params=params)
     assert response.status_code == 200, response.text
     options = response.json()
 
+    statement = analysis(client, **params)["statement"]
+    chosen = [] if statement is None else [statement["month"]]
     used = {"merchants": set(), "categories": set(), "tags": set()}
-    for month in months(analysis(client, **params)):
+    for month in chosen:
         for group in listing(client, month=month)["transactions"]:
             used["merchants"].add(group["merchant"])
             for line in (group, *group["iofs"]):
@@ -885,16 +887,16 @@ def offered(client, **params) -> dict[str, list[str]]:
         for name in names:
             assert any(
                 listing(client, month=month, **{key: name})["matched_count"]
-                for month in months(analysis(client, **params))
+                for month in chosen
             ), name
     return options
 
 
-def test_the_options_are_of_the_months_in_the_chart(client):
+def test_the_options_are_only_of_the_chosen_month(client):
     for month, memo, category, tag in (
         ("2026-05", "Antiga", "Pets", "velha"),
         ("2026-09", "Setembro", "Lazer e viagem", "praia"),
-        # Nothing in between: these are the six months that end in February.
+        # Within the same 6-month chart window as September, but a different month.
         ("2027-02", "Nova", "Outros", "atual"),
     ):
         import_month(client, month, buy(memo, fitid=memo))
@@ -902,13 +904,16 @@ def test_the_options_are_of_the_months_in_the_chart(client):
         set_tags(client, refs(client, memo), [tag])
 
     newest = {
-        "merchants": ["Nova", "Setembro"],
-        "categories": ["Lazer e viagem", "Outros"],
-        "tags": ["atual", "praia"],
+        "merchants": ["Nova"],
+        "categories": ["Outros"],
+        "tags": ["atual"],
     }
     assert offered(client) == offered(client, month="2027-02") == newest
-    assert offered(client, month="2026-09") == newest
-    # Too old for that window, so it has its own.
+    assert offered(client, month="2026-09") == {
+        "merchants": ["Setembro"],
+        "categories": ["Lazer e viagem"],
+        "tags": ["praia"],
+    }
     assert offered(client, month="2026-05") == {
         "merchants": ["Antiga"],
         "categories": ["Pets"],

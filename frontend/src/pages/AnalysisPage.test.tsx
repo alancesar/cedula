@@ -378,7 +378,7 @@ describe('filtros', () => {
     await act(async () => fireEvent.click(merchantButton()))
     await settle(20)
     const field = screen.getByRole('combobox', { name: 'Buscar estabelecimento' })
-    expect(screen.getAllByRole('option')).toHaveLength(307)
+    expect(screen.getAllByRole('option')).toHaveLength(306)
     await act(async () => fireEvent.change(field, { target: { value: 'QUITANDA do' } }))
     expect(screen.getAllByRole('option').map((option) => option.textContent)).toEqual(['Quitanda do Porto'])
     await act(async () => fireEvent.change(field, { target: { value: 'lumen' } }))
@@ -507,25 +507,26 @@ describe('opções dos filtros', () => {
   const old = () => [
     group(line('Hotel Lua', 9000, { month: '2026-05', category: 'Lazer', tags: ['praia'] })),
   ]
-  const recent = [
-    ['Armazém Sul', 'Editora Lumen', 'Oficina Trilho', 'Quitanda da Vila', 'Quitanda do Porto'],
-    ['Ajustes', 'Educação', 'Mercado', 'Outros'],
+  const march = [
+    ['Editora Lumen', 'Oficina Trilho', 'Quitanda da Vila', 'Quitanda do Porto'],
+    ['Ajustes', 'Educação', 'Mercado'],
     ['curso', 'feira'],
   ]
+  const februaryOptions = [['Armazém Sul', 'Quitanda do Porto'], ['Mercado', 'Outros'], ['feira']]
 
-  test('são só as dos meses do gráfico, e mudam com ele', async () => {
+  test('são só as do mês escolhido, e mudam com ele', async () => {
     store['2026-05'] = old()
     await open()
-    expect(await menus()).toEqual(recent)
+    expect(await menus()).toEqual(march)
     await choose('Fatura', 'Fatura de fevereiro de 2027')
-    expect(await menus()).toEqual(recent)
+    expect(await menus()).toEqual(februaryOptions)
     await choose('Fatura', 'Fatura de maio de 2026')
     expect(await menus()).toEqual([['Hotel Lua'], ['Lazer'], ['praia']])
   })
 
   test('não encolhem com os outros filtros', async () => {
-    await open('/?estabelecimento=Armaz%C3%A9m+Sul&categoria=Outros')
-    expect(await menus()).toEqual(recent)
+    await open('/?estabelecimento=Editora+Lumen&categoria=Educa%C3%A7%C3%A3o')
+    expect(await menus()).toEqual(march)
   })
 
   test('ao trocar de mês, as antigas ficam até as novas chegarem', async () => {
@@ -533,13 +534,13 @@ describe('opções dos filtros', () => {
     await open()
     isHeld = true
     await choose('Fatura', 'Fatura de maio de 2026')
-    expect(await menus()).toEqual(recent)
+    expect(await menus()).toEqual(march)
     isHeld = false
     for (let next = held.shift(); next; next = held.shift()) await next.release()
     expect(await menu('Tag')).toEqual(['praia'])
   })
 
-  test('o filtro escolhido fica, mesmo fora desses meses, e dá para tirar', async () => {
+  test('o filtro escolhido fica, mesmo fora desse mês, e dá para tirar', async () => {
     store['2026-05'] = old()
     const { url } = await open('/?estabelecimento=Hotel+Lua&categoria=Lazer&tag=praia')
     expect(merchantButton().textContent).toBe('Hotel Lua')
@@ -550,17 +551,17 @@ describe('opções dos filtros', () => {
     expect(url()).toBe('estabelecimento=Hotel Lua&tag=praia')
     await press('Limpar filtros')
     expect(url()).toBe('')
-    expect(await menus()).toEqual(recent)
+    expect(await menus()).toEqual(march)
   })
 
-  test('mudam junto com o gráfico, também quando outro programa importa', async () => {
+  test('mudam junto com a fatura, também quando outro programa importa', async () => {
     await open()
     store['2027-04'] = [group(line('Loja Prisma', 1000, { month: '2027-04', category: 'Vestuário', tags: ['nova'] }))]
     await choose('Tag', 'feira')
     expect(texts('Mês a mês')[2]).toMatch(/^abril de 2027/)
-    expect(await menu('Estabelecimento')).toContain('Loja Prisma')
-    expect(await menu('Categoria')).toContain('Vestuário')
-    expect(await menu('Tag')).toEqual(['curso', 'feira', 'nova'])
+    expect(await menu('Estabelecimento')).toEqual(['Loja Prisma'])
+    expect(await menu('Categoria')).toEqual(['Vestuário'])
+    expect(await menu('Tag')).toEqual(['feira', 'nova'])
   })
 
   test('voltam quando tentar de novo funciona', async () => {
@@ -569,10 +570,10 @@ describe('opções dos filtros', () => {
     expect(await menu('Tag')).toEqual(['Não foi possível carregar a lista'])
     override = () => undefined
     await press('Tentar de novo')
-    expect(await menus()).toEqual(recent)
+    expect(await menus()).toEqual(march)
   })
 
-  test('o estabelecimento fora desses meses está no menu, marcado', async () => {
+  test('o estabelecimento fora desse mês está no menu, marcado', async () => {
     store['2026-05'] = old()
     const { url } = await open('/?estabelecimento=Hotel+Lua')
     await act(async () => fireEvent.click(merchantButton()))
@@ -583,12 +584,12 @@ describe('opções dos filtros', () => {
     await act(async () => fireEvent.click(screen.getByRole('option', { name: /^Todos os/ })))
     await settle(20)
     expect(url()).toBe('')
-    expect(await menu('Estabelecimento')).toEqual(recent[0])
+    expect(await menu('Estabelecimento')).toEqual(march[0])
   })
 
   test('com um filtro que não existe, os menus continuam', async () => {
     await open('/?tag=extinta')
-    expect(await menu('Categoria')).toEqual(recent[1])
+    expect(await menu('Categoria')).toEqual(march[1])
     await choose('Tag', 'feira')
     expect(total()).toBe('R$ 72,29')
   })
@@ -603,12 +604,12 @@ describe('opções dos filtros', () => {
     expect(screen.getByText('Não foi possível carregar a lista')).toBeTruthy()
   })
 
-  test('sem estabelecimentos nestes meses, diz isso', async () => {
+  test('sem estabelecimentos neste mês, diz isso', async () => {
     store = { '2027-03': marchGroups().slice(-1) }
     await open()
     await act(async () => fireEvent.click(merchantButton()))
     await settle(20)
-    expect(screen.getByText('Nenhum estabelecimento nestes meses')).toBeTruthy()
+    expect(screen.getByText('Nenhum estabelecimento neste mês')).toBeTruthy()
   })
 })
 

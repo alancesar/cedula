@@ -1,6 +1,6 @@
 # Roadmap da V1
 
-Atualizado em 31/12/2026. Estado: desenho das telas pronto, esqueleto do projeto, modelo do banco, leitura do OFX, interpretação dos lançamentos, importação pela API, estrutura visual das páginas, componentes da Cédula, tela de Upload, API de lançamentos, tela do Extrato, com consulta e categorização, tela de Categorias, cálculo da análise pela API, tela de Análise, execução com um comando e validação com as faturas reais prontos (itens 1 a 16), envio de várias faturas de uma vez (item 17), servidor MCP para agentes (item 18) e filtros da Análise só com o que há nos meses do gráfico (item 19).
+Atualizado em 01/01/2027. Estado: desenho das telas pronto, esqueleto do projeto, modelo do banco, leitura do OFX, interpretação dos lançamentos, importação pela API, estrutura visual das páginas, componentes da Cédula, tela de Upload, API de lançamentos, tela do Extrato, com consulta e categorização, tela de Categorias, cálculo da análise pela API, tela de Análise, execução com um comando e validação com as faturas reais prontos (itens 1 a 16), envio de várias faturas de uma vez (item 17), servidor MCP para agentes (item 18) e filtros da Análise só com o que há no mês escolhido (item 19).
 
 ## Como usar este arquivo
 
@@ -189,9 +189,9 @@ São decorativos: `aria-hidden` no SVG, e o total continua como texto de verdade
   - Substituir fatura e remover categoria ficam só na página. Nenhum site acessa as ferramentas.
   - Pronto quando: um cliente MCP confere, importa, categoriza e resume uma fatura, com os mesmos totais da página.
 
-- [x] **19. Limitar os filtros da Análise aos meses do gráfico** (Blocked by: 14)
-  - Os menus de estabelecimento, categoria e tag listam só o que aparece nesses meses. Escolher um filtro não encolhe os outros, e o filtro ativo nunca some.
-  - Pronto quando: toda opção dos menus encontra algum lançamento nos meses do gráfico.
+- [x] **19. Limitar os filtros da Análise ao mês escolhido** (Blocked by: 14)
+  - Os menus de estabelecimento, categoria e tag listam só o que aparece no mês escolhido. Escolher um filtro não encolhe os outros, e o filtro ativo nunca some.
+  - Pronto quando: toda opção dos menus encontra algum lançamento no mês escolhido.
 
 ## Login e vários usuários
 
