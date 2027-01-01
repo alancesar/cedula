@@ -66,7 +66,7 @@ export function MerchantPicker({
               : isError
                 ? 'Não foi possível carregar a lista'
                 : data
-                  ? 'Nenhum estabelecimento nestes meses'
+                  ? 'Nenhum estabelecimento neste mês'
                   : 'Carregando…'}
           </p>
         )}

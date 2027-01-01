@@ -604,12 +604,12 @@ describe('opções dos filtros', () => {
     expect(screen.getByText('Não foi possível carregar a lista')).toBeTruthy()
   })
 
-  test('sem estabelecimentos nestes meses, diz isso', async () => {
+  test('sem estabelecimentos neste mês, diz isso', async () => {
     store = { '2027-03': marchGroups().slice(-1) }
     await open()
     await act(async () => fireEvent.click(merchantButton()))
     await settle(20)
-    expect(screen.getByText('Nenhum estabelecimento nestes meses')).toBeTruthy()
+    expect(screen.getByText('Nenhum estabelecimento neste mês')).toBeTruthy()
   })
 })
 
