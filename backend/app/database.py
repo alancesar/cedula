@@ -46,8 +46,9 @@ class UserSession(Session):
     """A session that only reaches what belongs to one user.
 
     The filter is added to every query on the models, so none of them needs its own.
-    It does not see two things, which must start from rows that it did filter: an
-    update that gives a list of ids, and `transaction_tags` without `Transaction`.
+    An update that gives a list of ids, and `transaction_tags` without `Transaction`,
+    are not filtered: they must start from ids that a filtered query gave. Neither
+    are `User`, `LoginSession`, a model's `__table__` and the bare connection.
     """
 
     def __init__(self, engine: Engine, user_id: int) -> None:

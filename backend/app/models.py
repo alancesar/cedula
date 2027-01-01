@@ -6,6 +6,7 @@ from sqlalchemy import (
     Column,
     Enum,
     ForeignKey,
+    ForeignKeyConstraint,
     MetaData,
     String,
     Table,
@@ -85,7 +86,11 @@ class Owned:
 
 class Card(Owned, Base):
     __tablename__ = "cards"
-    __table_args__ = (UniqueConstraint("user_id", "name"),)
+    __table_args__ = (
+        UniqueConstraint("user_id", "name"),
+        # For the foreign key of the statements.
+        UniqueConstraint("id", "user_id"),
+    )
 
     id: Mapped[int] = mapped_column(primary_key=True)
     name: Mapped[str] = mapped_column(String(100))
@@ -129,6 +134,10 @@ class Statement(Owned, Base):
     __table_args__ = (
         UniqueConstraint("card_id", "month"),
         UniqueConstraint("user_id", "file_hash"),
+        # The card is of the same user.
+        ForeignKeyConstraint(
+            ["card_id", "user_id"], ["cards.id", "cards.user_id"], ondelete="RESTRICT"
+        ),
         CheckConstraint(extract("day", column("month")) == 1, name="month_first_day"),
         CheckConstraint("period_start <= period_end", name="period_order"),
     )
@@ -136,7 +145,7 @@ class Statement(Owned, Base):
     id: Mapped[int] = mapped_column(primary_key=True)
     # Nothing that was imported goes away with its user.
     user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="RESTRICT"))
-    card_id: Mapped[int] = mapped_column(ForeignKey("cards.id", ondelete="RESTRICT"))
+    card_id: Mapped[int]
     # Closing month, stored as its first day.
     month: Mapped[date]
     period_start: Mapped[date]

@@ -87,6 +87,18 @@ def upgrade() -> None:
                     op.f(f"uq_{table}_user_id_{column}"), ["user_id", column]
                 )
 
+    with op.batch_alter_table("cards") as batch:
+        batch.create_unique_constraint(op.f("uq_cards_id_user_id"), ["id", "user_id"])
+    with op.batch_alter_table("statements") as batch:
+        batch.drop_constraint(op.f("fk_statements_card_id_cards"), type_="foreignkey")
+        batch.create_foreign_key(
+            op.f("fk_statements_card_id_user_id_cards"),
+            "cards",
+            ["card_id", "user_id"],
+            ["id", "user_id"],
+            ondelete="RESTRICT",
+        )
+
 
 def downgrade() -> None:
     connection = op.get_bind()
@@ -97,6 +109,20 @@ def downgrade() -> None:
         raise RuntimeError(
             "Other users have statements, which the older version cannot keep."
         )
+
+    with op.batch_alter_table("statements") as batch:
+        batch.drop_constraint(
+            op.f("fk_statements_card_id_user_id_cards"), type_="foreignkey"
+        )
+        batch.create_foreign_key(
+            op.f("fk_statements_card_id_cards"),
+            "cards",
+            ["card_id"],
+            ["id"],
+            ondelete="RESTRICT",
+        )
+    with op.batch_alter_table("cards") as batch:
+        batch.drop_constraint(op.f("uq_cards_id_user_id"), type_="unique")
 
     for table, columns in reversed(UNIQUE.items()):
         op.execute(sa.text(f"DELETE FROM {table} WHERE user_id IN ({others})"))

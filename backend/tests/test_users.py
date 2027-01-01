@@ -2,6 +2,7 @@
 
 import re
 from collections.abc import Iterator
+from datetime import date
 from pathlib import Path
 
 import pytest
@@ -255,6 +256,7 @@ def categorize(client: TestClient) -> None:
 
 
 def uncategorize(client: TestClient) -> None:
+    set_category(client, refs(client, "Loja", "Cloud"), "Mercado")
     set_category(client, refs(client, "Loja"), None)
 
 
@@ -304,8 +306,7 @@ def test_a_change_never_reaches_the_other_user(both, engine, ana, bia, change):
 
     assert owned_rows(engine, bia) == hers
     assert answers(both(bia)) == seen
-    if change is not uncategorize:
-        assert owned_rows(engine, ana) != mine
+    assert owned_rows(engine, ana) != mine
 
 
 def test_the_ref_of_another_users_line_is_refused(act_as, engine, ana, bia):
@@ -434,6 +435,16 @@ def test_the_same_identity_is_one_user(engine, bia):
     with Session(engine) as session:
         with pytest.raises(IntegrityError, match="users.issuer, users.subject"):
             add_user(session, issuer="https://id.example.com", subject="bia")
+
+
+def test_a_statement_is_on_a_card_of_its_user(both, engine, ana, bia):
+    [card] = owned_rows(engine, ana)["cards"]
+    change = update(Statement.__table__).where(Statement.__table__.c.user_id == bia)
+
+    with engine.connect() as connection:
+        with pytest.raises(IntegrityError, match="FOREIGN KEY"):
+            # In a month that the card has free.
+            connection.execute(change.values(card_id=card.id, month=date(2027, 3, 1)))
 
 
 def test_a_user_with_statements_cannot_be_deleted(both, engine, bia):
