@@ -397,3 +397,76 @@ def test_can_start_again_right_after_stopping(running: Running):
         assert connection.recv(1) == b""
 
     serve.open_port(running.port).close()
+
+
+def test_can_listen_on_configured_host_and_port_and_stop_on_sigterm(
+    build: Path, monkeypatch: pytest.MonkeyPatch
+):
+    import os
+
+    port = free_port()
+    env = {
+        **os.environ,
+        "CEDULA_HOST": "0.0.0.0",
+        "CEDULA_PORT": str(port),
+    }
+    process = subprocess.Popen(
+        python(f"run(build=Path({str(build)!r}))"),
+        cwd=BACKEND,
+        env=env,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.STDOUT,
+        text=True,
+    )
+    deadline = threading.Timer(30, process.kill)
+    deadline.start()
+    try:
+        assert process.stdout is not None
+        first_line = process.stdout.readline()
+        assert first_line == (
+            f"Cédula pronta em http://0.0.0.0:{port} (Ctrl+C encerra)\n"
+        )
+        with socket.create_connection(("127.0.0.1", port), timeout=5) as connection:
+            assert get(connection, "/").startswith(b"HTTP/1.1 200")
+        process.send_signal(signal.SIGTERM)
+        output, _ = process.communicate(timeout=20)
+    finally:
+        deadline.cancel()
+        process.kill()
+        process.communicate()
+
+    assert (process.returncode, output) == (0, "Cédula encerrada.\n")
+
+
+def test_open_port_on_all_interfaces_detects_port_in_use():
+    with listening(socket.AF_INET, "127.0.0.1") as port:
+        with pytest.raises(serve.PortUnavailable, match=f"porta {port} já está em uso"):
+            serve.open_port(port, "0.0.0.0")
+
+
+@pytest.mark.parametrize("value", ["abc", "0", "-1", "65536"])
+def test_invalid_configured_port_is_rejected(
+    monkeypatch: pytest.MonkeyPatch, value: str
+):
+    monkeypatch.setenv("CEDULA_PORT", value)
+
+    with pytest.raises(ValueError, match="CEDULA_PORT"):
+        serve.configured_port()
+
+
+def test_invalid_allowed_hosts_exits_cleanly_without_traceback(build: Path):
+    import os
+
+    env = {**os.environ, "CEDULA_ALLOWED_HOSTS": "*"}
+    result = subprocess.run(
+        python(f"run({free_port()}, Path({str(build)!r}))"),
+        cwd=BACKEND,
+        env=env,
+        capture_output=True,
+        text=True,
+        timeout=20,
+    )
+
+    assert result.returncode == 1
+    assert "CEDULA_ALLOWED_HOSTS" in result.stderr
+    assert "Traceback" not in result.stderr

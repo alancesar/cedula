@@ -2,14 +2,14 @@ name: Check
 
 on:
   pull_request:
-  push:
-    branches: [main]
+  # main is covered by the ci job inside cd.yml.
+  workflow_call:
 
 permissions:
   contents: read
 
 concurrency:
-  group: check-${{ github.ref }}
+  group: check-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -59,3 +59,48 @@ jobs:
           curl -fsS http://127.0.0.1:8000/api/health | grep -F '"ok"'
           curl -fsS http://127.0.0.1:8000/api/categories -o /dev/null
           curl -fsS -H "Accept: text/html" http://127.0.0.1:8000/extrato | grep -F '<div id="root">'
+
+  docker:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Build image
+        run: docker build -t cedula:ci .
+      - name: Smoke test container
+        run: |
+          data_dir="$(mktemp -d)"
+          chmod 777 "$data_dir"
+          name="cedula-ci"
+          finish() {
+            status=$?
+            trap - EXIT
+            if [ "$status" -ne 0 ]; then docker logs "$name" 2>&1 || true; fi
+            docker rm -f "$name" >/dev/null 2>&1 || true
+            rm -rf "$data_dir"
+            exit "$status"
+          }
+          trap finish EXIT
+          docker run -d --name "$name" \
+            -p 127.0.0.1:18000:8000 \
+            -v "$data_dir:/data" \
+            -e CEDULA_ALLOWED_HOSTS=cedula.example.test \
+            cedula:ci
+          for _ in $(seq 60); do
+            health="$(docker inspect -f '{{.State.Health.Status}}' "$name")"
+            if [ "$health" = "healthy" ]; then break; fi
+            if [ "$health" = "unhealthy" ]; then echo "Container became unhealthy."; exit 1; fi
+            sleep 1
+          done
+          [ "$(docker inspect -f '{{.State.Health.Status}}' "$name")" = "healthy" ]
+          test -f "$data_dir/cedula.db"
+          curl -fsS -H "Host: cedula.example.test" http://127.0.0.1:18000/api/health | grep -F '"ok"'
+          code="$(curl -s -o /dev/null -w '%{http_code}' -H "Host: other.example.test" http://127.0.0.1:18000/api/health)"
+          [ "$code" = "400" ]
+          curl -fsS -H "Host: cedula.example.test" http://127.0.0.1:18000/api/categories -o /dev/null
+          curl -fsS -H "Host: cedula.example.test" -H "Accept: text/html" http://127.0.0.1:18000/extrato | grep -F '<div id="root">'
+          docker stop -t 10 "$name" >/dev/null
+          exit_code="$(docker inspect -f '{{.State.ExitCode}}' "$name")"
+          [ "$exit_code" = "0" ]

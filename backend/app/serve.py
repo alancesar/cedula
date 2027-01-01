@@ -1,6 +1,8 @@
 """Serves the API and the built page on one address. `make run` starts it."""
 
 import errno
+import os
+import signal
 import socket
 import sys
 from pathlib import Path
@@ -10,7 +12,6 @@ from fastapi import FastAPI
 from starlette.datastructures import MutableHeaders
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
-from app.main import create_app
 from app.mcp_server import PATH as MCP_PATH
 
 HOST = "127.0.0.1"
@@ -18,6 +19,27 @@ PORT = 8000
 BUILD = Path(__file__).resolve().parents[2] / "frontend" / "dist"
 # How long an unfinished request can delay the end.
 SHUTDOWN_SECONDS = 3
+
+
+def configured_host() -> str:
+    return os.environ.get("CEDULA_HOST", "").strip() or HOST
+
+
+def configured_port() -> int:
+    raw = os.environ.get("CEDULA_PORT", "").strip()
+    if not raw:
+        return PORT
+    try:
+        port = int(raw)
+    except ValueError:
+        raise ValueError(
+            f"Invalid CEDULA_PORT: {raw!r}. Must be an integer between 1 and 65535."
+        ) from None
+    if not 1 <= port <= 65535:
+        raise ValueError(
+            f"Invalid CEDULA_PORT: {raw!r}. Must be an integer between 1 and 65535."
+        )
+    return port
 
 
 class PageRules:
@@ -63,6 +85,8 @@ class PageRules:
 
 
 def create_served_app(build: Path) -> FastAPI:
+    from app.main import create_app
+
     app = create_app(with_docs=False)
     app.frontend("/", directory=build, fallback="index.html", check_dir=True)
     app.add_middleware(PageRules)
@@ -73,25 +97,26 @@ class PortUnavailable(Exception):
     """The message can be shown to the user."""
 
 
-def open_port(port: int) -> socket.socket:
+def open_port(port: int, host: str = HOST) -> socket.socket:
     """Takes the port. The check and the server both use this, so they agree."""
     in_use = PortUnavailable(f"A porta {port} já está em uso. A Cédula já está aberta?")
     # macOS lets a socket take 127.0.0.1 from a program that listens on every
     # address, so binding alone does not find it.
-    try:
-        socket.create_connection((HOST, port), timeout=1).close()
-    except ConnectionRefusedError:
-        pass
-    except TimeoutError:
-        raise in_use from None
-    else:
-        raise in_use
+    if host in ("127.0.0.1", "0.0.0.0"):
+        try:
+            socket.create_connection(("127.0.0.1", port), timeout=1).close()
+        except ConnectionRefusedError:
+            pass
+        except TimeoutError:
+            raise in_use from None
+        else:
+            raise in_use
 
     server = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
     try:
         # Connections of a server that has just stopped do not count as in use.
         server.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
-        server.bind((HOST, port))
+        server.bind((host, port))
         server.listen()
     except OSError as error:
         server.close()
@@ -106,33 +131,47 @@ def open_port(port: int) -> socket.socket:
 class Server(uvicorn.Server):
     async def startup(self, sockets: list[socket.socket] | None = None) -> None:
         await super().startup(sockets=sockets)
-        address = f"http://{HOST}:{self.config.port}"
+        address = f"http://{self.config.host}:{self.config.port}"
         print(f"Cédula pronta em {address} (Ctrl+C encerra)", flush=True)
 
 
-def check(port: int = PORT) -> None:
+def check(port: int | None = None, host: str | None = None) -> None:
     try:
-        open_port(port).close()
-    except PortUnavailable as error:
+        open_port(
+            configured_port() if port is None else port,
+            configured_host() if host is None else host,
+        ).close()
+    except (PortUnavailable, ValueError) as error:
         print(error, file=sys.stderr)
         sys.exit(1)
 
 
-def run(port: int = PORT, build: Path = BUILD) -> None:
+def run(port: int | None = None, build: Path = BUILD, host: str | None = None) -> None:
+    try:
+        resolved_host = configured_host() if host is None else host
+        resolved_port = configured_port() if port is None else port
+        app = create_served_app(build)
+    except ValueError as error:
+        print(error, file=sys.stderr)
+        sys.exit(1)
+
     config = uvicorn.Config(
-        create_served_app(build),
-        host=HOST,
-        port=port,
+        app,
+        host=resolved_host,
+        port=resolved_port,
         log_level="warning",
         # Addresses carry the filters, and these the names of merchants.
         access_log=False,
         timeout_graceful_shutdown=SHUTDOWN_SECONDS,
     )
     try:
-        server = open_port(port)
+        server = open_port(resolved_port, resolved_host)
     except PortUnavailable as error:
         print(error, file=sys.stderr)
         sys.exit(1)
+    # uvicorn re-raises captured signals after shutting down; keep SIGTERM from
+    # terminating the process before cleanup and exit 0.
+    previous_sigterm = signal.signal(signal.SIGTERM, lambda *_: None)
     try:
         with server:
             Server(config).run(sockets=[server])
@@ -140,6 +179,8 @@ def run(port: int = PORT, build: Path = BUILD) -> None:
         # uvicorn has already shut down; it repeats the signal afterwards, unless
         # the command was started with Ctrl+C ignored.
         pass
+    finally:
+        signal.signal(signal.SIGTERM, previous_sigterm)
     print("Cédula encerrada.", flush=True)
 
 

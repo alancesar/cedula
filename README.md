@@ -14,7 +14,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/alancesar/cedula/actions/workflows/check.yml"><img alt="Verificação" src="https://github.com/alancesar/cedula/actions/workflows/check.yml/badge.svg?branch=main"></a>
+  <a href="https://github.com/alancesar/cedula/actions/workflows/cd.yml"><img alt="CD" src="https://github.com/alancesar/cedula/actions/workflows/cd.yml/badge.svg?branch=main"></a>
   <img alt="Python 3.14" src="https://img.shields.io/badge/Python-3.14-3776AB?logo=python&logoColor=white">
   <img alt="FastAPI" src="https://img.shields.io/badge/FastAPI-009688?logo=fastapi&logoColor=white">
   <img alt="SQLite" src="https://img.shields.io/badge/SQLite-003B57?logo=sqlite&logoColor=white">
@@ -91,6 +91,20 @@ terminal aberto enquanto usa; Ctrl+C encerra.
 Só este computador acessa a aplicação. Se a porta 8000 já estiver em uso, o
 comando avisa e não inicia: feche o outro programa, ou a outra Cédula, e tente de
 novo.
+
+### Rodar com Docker
+
+A imagem pronta (`linux/amd64`) é publicada em `ghcr.io/alancesar/cedula`, com a
+página compilada, migrações automáticas na inicialização e o banco em `/data`:
+
+```sh
+docker run --rm -p 127.0.0.1:8000:8000 -v cedula-data:/data ghcr.io/alancesar/cedula:latest
+```
+
+Para publicar atrás de um proxy reverso, informe o domínio aceito em
+`CEDULA_ALLOWED_HOSTS` (nomes separados por vírgula; `127.0.0.1` e `localhost`
+continuam permitidos). A aplicação não tem autenticação própria: proteja o
+acesso no proxy.
 
 ### Primeiro uso
 
@@ -212,6 +226,11 @@ flowchart LR
 `make dev` inicia a API e a página com recarga automática, em
 <http://127.0.0.1:5173>. Ele não atualiza o banco: rode `make migrate` antes.
 `make check` roda a verificação completa, exigida em toda mudança.
+
+| Workflow | Disparo | O que faz |
+|---|---|---|
+| `check.yml` | Pull requests, e dentro de `cd.yml` | Lint, tipos, testes, build, teste do `make run` e smoke test da imagem Docker |
+| `cd.yml` | Push na `main` e tags `v*` | Roda `check.yml` e publica `ghcr.io/<owner>/cedula` (`latest` na `main`, `sha-<7>`, e `X.Y.Z` / `X.Y` em tags `v*`) usando apenas `GITHUB_TOKEN` |
 
 | Documento | Conteúdo |
 |---|---|

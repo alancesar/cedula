@@ -434,7 +434,11 @@ def build_mcp_server(engine: Engine) -> MCPServer:
 
 
 @asynccontextmanager
-async def running_mcp_app(engine: Engine) -> AsyncIterator[ASGIApp]:
+async def running_mcp_app(
+    engine: Engine,
+    *,
+    allowed_hosts: Sequence[str] = ("127.0.0.1", "localhost"),
+) -> AsyncIterator[ASGIApp]:
     """The HTTP side. A server can run only once, so each start has a new one."""
     server = build_mcp_server(engine)
     http = server.streamable_http_app(
@@ -443,7 +447,9 @@ async def running_mcp_app(engine: Engine) -> AsyncIterator[ASGIApp]:
         stateless_http=True,
         json_response=True,
         transport_security=TransportSecuritySettings(
-            allowed_hosts=["127.0.0.1", "127.0.0.1:*", "localhost", "localhost:*"],
+            allowed_hosts=[
+                entry for host in allowed_hosts for entry in (host, f"{host}:*")
+            ],
             # Browsers send where a POST comes from, and no page uses this.
             allowed_origins=[],
         ),
