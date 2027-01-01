@@ -10,7 +10,7 @@
 <p align="center">
   <b>Para onde foi o dinheiro do cartão.</b><br>
   Envie a fatura fechada do Nubank, categorize os lançamentos e veja o mês em uma cédula.<br>
-  Tudo roda e fica guardado no seu computador: não há conta nem senha.
+  Tudo roda e fica guardado onde você a instala. Para usar sozinho, não há conta nem senha.
 </p>
 
 <p align="center">
@@ -27,6 +27,7 @@
   <a href="#telas">Telas</a> ·
   <a href="#o-que-ela-faz">O que ela faz</a> ·
   <a href="#começar">Começar</a> ·
+  <a href="#login-e-várias-pessoas">Login e várias pessoas</a> ·
   <a href="#usar-com-um-agente">Usar com um agente</a> ·
   <a href="#seus-dados">Seus dados</a> ·
   <a href="#por-dentro">Por dentro</a> ·
@@ -103,8 +104,8 @@ docker run --rm -p 127.0.0.1:8000:8000 -v cedula-data:/data ghcr.io/alancesar/ce
 
 Para publicar atrás de um proxy reverso, informe o domínio aceito em
 `CEDULA_ALLOWED_HOSTS` (nomes separados por vírgula; `127.0.0.1` e `localhost`
-continuam permitidos). A aplicação não tem autenticação própria: proteja o
-acesso no proxy.
+continuam permitidos). Sem o [login](#login-e-várias-pessoas), quem alcança o
+endereço vê e edita tudo: ligue o login ou proteja o acesso no proxy.
 
 ### Primeiro uso
 
@@ -125,7 +126,68 @@ O total soma tudo o que foi gasto na fatura. Se você pagou uma parte antes do
 fechamento, ele fica maior que o do aplicativo do banco, que já desconta esse
 pagamento.
 
+## Login e várias pessoas
+
+Sem configuração, a Cédula tem um só usuário e nenhuma senha. Com o
+[Pocket ID](https://pocket-id.org), cada pessoa entra com a própria conta e vê só os
+próprios dados. Quem pode entrar é definido lá, pelos grupos permitidos do cliente.
+
+### Ligar
+
+1. **Se você já usa a Cédula**, abra **Identificação**, no cabeçalho, e informe o seu
+   usuário do Pocket ID. Faça também um [backup](#backup).
+2. Crie a sua conta no Pocket ID **antes** de dar acesso a outras pessoas: o seu
+   usuário é o que liga você aos dados que já existem.
+3. No Pocket ID, crie um cliente OIDC com este endereço de retorno:
+   `https://cedula.example.com/api/auth/callback`
+4. Inicie a Cédula com as quatro variáveis. Com só uma parte delas, ela não inicia e
+   diz o que falta.
+
+| Variável | Exemplo |
+|---|---|
+| `CEDULA_PUBLIC_URL` | `https://cedula.example.com`, o endereço que as pessoas abrem |
+| `CEDULA_OIDC_ISSUER` | `https://id.example.com`, o endereço do Pocket ID |
+| `CEDULA_OIDC_CLIENT_ID` | o ID do cliente |
+| `CEDULA_OIDC_CLIENT_SECRET` | o segredo do cliente |
+
+O endereço público precisa de HTTPS, exceto em `127.0.0.1` e `localhost`, e já entra
+nos domínios aceitos. O servidor da Cédula também precisa alcançar o endereço do
+Pocket ID. No Docker, para o segredo não ficar no histórico do terminal, guarde as
+variáveis em um arquivo:
+
+```sh
+docker run --rm -p 127.0.0.1:8000:8000 -v cedula-data:/data --env-file cedula.env ghcr.io/alancesar/cedula:latest
+```
+
+### Levar os dados que já existem
+
+No primeiro login, se o seu usuário for o que você informou, a Cédula pergunta se os
+dados guardados são seus. Diga que sim, e nada se perde. Isso só acontece uma vez.
+
+Se você não informou o usuário, ou informou errado, entre uma vez, **não envie
+faturas**, e rode no servidor:
+
+```sh
+make adopt NAME=ana
+```
+
+No Docker: `docker exec -it <contêiner> python -m app.adopt ana`. Uma conta que já tem
+faturas não pode receber esses dados.
+
+### Bom saber
+
+- Cada entrada vale por 7 dias. Quem perde o acesso no Pocket ID ainda usa a sessão
+  aberta até ela vencer.
+- **Sair** encerra a sessão da Cédula, não a do Pocket ID.
+- Com o login ligado, a Cédula ainda não aceita [agentes](#usar-com-um-agente).
+- Sem as variáveis, ela volta a ter um só usuário, com os mesmos dados de antes. Os das
+  outras contas continuam no banco, sem aparecer.
+- Se o endereço do Pocket ID mudar, as contas serão outras: ele faz parte da
+  identidade de cada pessoa.
+
 ## Usar com um agente
+
+Só sem o [login](#login-e-várias-pessoas), por enquanto.
 
 A Cédula também é um servidor [MCP](https://modelcontextprotocol.io), em
 <http://127.0.0.1:8000/mcp>, enquanto `make run` estiver aberto. No Claude Code,
@@ -157,7 +219,8 @@ possíveis na página.
 Tudo fica em um arquivo, `data/cedula.db`, que o Git ignora. A aplicação não
 envia seus dados para lugar nenhum; um agente que você conectar envia o que consultar
 (veja [Usar com um agente](#usar-com-um-agente)). O arquivo não é cifrado: quem tem acesso à sua
-conta neste computador consegue lê-lo.
+conta neste computador consegue lê-lo. Com o login, quem administra o servidor também
+consegue ler os dados de todos.
 
 > **Atenção:** `git clean -fdx` e apagar a pasta do projeto apagam o banco de dados.
 

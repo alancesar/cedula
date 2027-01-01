@@ -9,20 +9,27 @@ import { IdentityForm } from '@/components/IdentityForm'
 import { PageTitle } from '@/components/PageTitle'
 import { SessionState } from '@/components/SessionState'
 import { errorText } from '@/lib/error-text'
-import { sessionQuery, useSaveSession } from '@/lib/session-api'
+import { sessionQuery, useSaveSession, useTakeLocalData, type Session } from '@/lib/session-api'
 import { cn } from '@/lib/utils'
 
 /** In the address, as `passo`, so that Back and reloading work. */
-const steps = ['identificacao', 'categorias', 'fatura'] as const
-type Step = (typeof steps)[number]
+type Step = 'identificacao' | 'dados' | 'categorias' | 'fatura'
+
+function stepsOf(session: Session | undefined): Step[] {
+  if (session?.mode !== 'oidc') return ['identificacao', 'categorias', 'fatura']
+  // Pocket ID already says who it is.
+  return session.offers_local_data ? ['dados', 'categorias', 'fatura'] : ['categorias', 'fatura']
+}
 
 /** For who has not used the app yet. Each step stores its own answers. */
 export function WelcomePage() {
   const query = useQuery(sessionQuery)
   const skip = useSaveSession()
   const { reset: forgetFailure } = skip
+  const takeData = useTakeLocalData()
   const navigate = useNavigate()
   const [params] = useSearchParams()
+  const steps = stepsOf(query.data)
   const step = steps.find((each) => each === params.get('passo')) ?? steps[0]
   const position = steps.indexOf(step)
 
@@ -39,12 +46,17 @@ export function WelcomePage() {
   // Also right after skipping: the page does not come back.
   if (query.data?.is_onboarded) return <Navigate to="/" replace />
 
-  const goTo = (next: Step) => void navigate(`/boas-vindas?passo=${next}`)
-  const failure = skip.error && errorText(skip.error, 'Não foi possível pular')
+  const goTo = (next: Step) => {
+    takeData.reset()
+    void navigate(`/boas-vindas?passo=${next}`)
+  }
+  const failure =
+    (skip.error && errorText(skip.error, 'Não foi possível pular')) ??
+    (takeData.error && errorText(takeData.error, 'Não foi possível usar estes dados'))
   const secondary = (label: string, onClick: () => void) => (
     <ActionButton
       variant="outline"
-      isBlocked={skip.isPending}
+      isBlocked={skip.isPending || takeData.isPending}
       onClick={onClick}
       className="border-foreground bg-card"
     >
@@ -87,6 +99,24 @@ export function WelcomePage() {
             {skipButton}
           </IdentityForm>
         </InklessNote>
+      ) : step === 'dados' ? (
+        <InklessNote>
+          <StepTitle ref={headingRef}>Já há dados guardados nesta Cédula. São seus?</StepTitle>
+          <p className="text-[18px]/7">
+            Eles foram guardados antes do login, por alguém que informou o seu usuário do Pocket ID.
+            Se você disser que sim, só a sua conta os verá, e isso não pode ser desfeito.
+          </p>
+          <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
+            <ActionButton
+              isBlocked={takeData.isPending}
+              // The home page knows what comes next: the month, or the other steps.
+              onClick={() => takeData.mutate(undefined, { onSuccess: () => void navigate('/') })}
+            >
+              {takeData.isPending ? 'Vinculando…' : 'Sim, usar estes dados'}
+            </ActionButton>
+            {secondary('Não, começar do zero', () => goTo('categorias'))}
+          </div>
+        </InklessNote>
       ) : step === 'categorias' ? (
         <>
           <CategoryManager
@@ -103,7 +133,7 @@ export function WelcomePage() {
           />
           <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
             <ActionButton onClick={() => goTo('fatura')}>Continuar</ActionButton>
-            {secondary('Voltar', () => goTo('identificacao'))}
+            {position > 0 && secondary('Voltar', () => goTo(steps[position - 1]))}
             {skipButton}
           </div>
         </>

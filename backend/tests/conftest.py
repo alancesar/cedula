@@ -9,8 +9,10 @@ from sqlalchemy import Engine
 from sqlalchemy.orm import Session
 
 from app.database import UserSession, create_db_engine, database_url
+from app.main import create_app
 from app.models import LOCAL_USER_ID
 from tests.analysis_check import ANALYSIS, check_analysis
+from tests.fake_oidc import ENVIRONMENT, PUBLIC_URL, FakeOidc
 
 PYPROJECT = Path(__file__).resolve().parents[1] / "pyproject.toml"
 
@@ -55,3 +57,20 @@ def engine(alembic_config: Config) -> Iterator[Engine]:
 def session(engine: Engine) -> Iterator[Session]:
     with UserSession(engine, LOCAL_USER_ID) as session:
         yield session
+
+
+@pytest.fixture
+def provider(monkeypatch: pytest.MonkeyPatch) -> FakeOidc:
+    """The login is on, with an invented Pocket ID."""
+    for name, value in ENVIRONMENT.items():
+        monkeypatch.setenv(name, value)
+    provider = FakeOidc()
+    monkeypatch.setattr("app.oidc.new_client", provider.client)
+    return provider
+
+
+@pytest.fixture
+def login_client(engine: Engine, provider: FakeOidc) -> Iterator[TestClient]:
+    """A browser at the public address. Nobody signed in yet."""
+    with TestClient(create_app(), PUBLIC_URL, follow_redirects=False) as client:
+        yield client

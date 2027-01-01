@@ -2,8 +2,9 @@
 
 Local web app that shows where the credit card money went. Every month the user
 exports the closed Nubank statement as OFX, uploads it, categorizes the
-transactions and analyzes them. FastAPI + SQLite backend, React frontend, one
-user, no authentication.
+transactions and analyzes them. FastAPI + SQLite backend, React frontend. By
+default one user and no login; with Pocket ID (OIDC) configured, each person signs
+in and only reaches their own data.
 
 ## Commands
 
@@ -13,6 +14,7 @@ user, no authentication.
 | `make run` | Builds the page, migrates the database and serves both on 127.0.0.1:8000 |
 | `make dev` | API on 127.0.0.1:8000 and page on 127.0.0.1:5173 |
 | `make migrate` | Creates or updates the database |
+| `make adopt NAME=ana` | Gives the data of the app without a login to an account |
 | `make check` | Lint, type check, tests and build: the gate for every change |
 
 ## Working contract
@@ -45,7 +47,10 @@ user, no authentication.
   every test to a temporary one.
 - **Every query has a user.** Open the database with `UserSession`, never with
   `Session`. A new table of the user's data inherits `Owned` and goes into
-  `tests/test_users.py`.
+  `tests/test_users.py`. `AccountSession` has no filter: only signing in and linking
+  open it.
+- **Every address of the API needs a login**, when there is one. `LoginGate` refuses
+  whatever is not in its short list of public paths.
 - **Dependencies need the user's approval**, including dev dependencies. Decision
   D4 in `ROADMAP.md` lists the approved ones.
 - **Checks only get stricter.** Do not delete, skip or loosen tests, lint rules
@@ -82,9 +87,11 @@ The user merges every pull request.
 | `backend/app/analysis.py` | Calculates the analysis of a month |
 | `backend/app/categories.py`, `names.py` | Manages categories; the rules for tag and category names |
 | `backend/app/session.py` | Who is using the app, and whether they still get the welcome |
+| `backend/app/auth_config.py`, `oidc.py`, `auth.py` | The login: its variables, what is asked of Pocket ID, the routes and the gate |
+| `backend/app/linking.py`, `adopt.py` | Gives what the app without a login holds to an account |
 | `backend/app/mcp_server.py`, `spending.py` | The tools for agents, at `/mcp`, and the totals of a period |
 | `backend/app/serve.py` | Serves the built page with the API, for `make run` |
-| `backend/app/database.py`, `users.py` | Sessions that only reach one user's rows (T112); what a new user starts with |
+| `backend/app/database.py`, `users.py` | Sessions that only reach one user's rows (T112); what a new user starts with, and who is signed in |
 | `backend/app/models.py`, `backend/migrations/` | Database schema |
 | `frontend/src/` | React app; generated shadcn/ui components in `components/ui/` |
 | `.agents/` | Skills and subagents, symlinked into `.claude/` |

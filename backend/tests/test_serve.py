@@ -1,4 +1,5 @@
 import json
+import os
 import signal
 import socket
 import subprocess
@@ -14,6 +15,7 @@ from fastapi.testclient import TestClient
 
 from app import serve
 from app.main import app as development_app
+from tests.fake_oidc import PUBLIC_URL
 
 BACKEND = Path(__file__).resolve().parents[1]
 # What a browser sends when the user opens an address or reloads it.
@@ -263,6 +265,38 @@ def test_the_check_and_the_server_give_the_same_answer(build: Path):
             assert result.stderr == (
                 f"A porta {port} já está em uso. A Cédula já está aberta?\n"
             )
+
+
+@pytest.mark.parametrize("call", ["check({port})", "run({port}, Path({build!r}))"])
+def test_half_a_login_stops_before_anything_changes(build: Path, call: str):
+    result = subprocess.run(
+        python(call.format(port=free_port(), build=str(build))),
+        cwd=BACKEND,
+        capture_output=True,
+        text=True,
+        timeout=20,
+        env={**os.environ, "CEDULA_OIDC_CLIENT_SECRET": "segredo-inventado"},
+    )
+
+    assert (result.returncode, result.stdout) == (1, "")
+    assert result.stderr == (
+        "Configuração de login incompleta. Falta: CEDULA_PUBLIC_URL, "
+        "CEDULA_OIDC_ISSUER, CEDULA_OIDC_CLIENT_ID.\n"
+    )
+
+
+def test_with_a_login_the_page_opens_and_the_api_does_not(
+    build: Path, engine, provider
+):
+    app = serve.create_served_app(build)
+    with TestClient(app, PUBLIC_URL, headers=BROWSER, follow_redirects=False) as client:
+        for path in ("/", "/extrato", "/entrar?falha=expirou"):
+            assert client.get(path).text == PAGE
+        for path in ("/api/statements", "/api/nada", "/api", "/mcp", "/mcp/x"):
+            response = client.get(path)
+            assert response.status_code in (401, 404)
+            assert "code" in response.json()
+        assert client.get("/api/auth/login").status_code == 303
 
 
 # The running server

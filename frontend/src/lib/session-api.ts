@@ -1,13 +1,17 @@
 import { queryOptions, useMutation, useQueryClient } from '@tanstack/react-query'
 import { request } from '@/lib/api'
+import { signedOut } from '@/lib/login'
 
 export type Session = {
-  mode: 'local'
+  /** Without a login there is only one user. */
+  mode: 'local' | 'oidc'
   name: string | null
-  /** In Pocket ID. Only to recognize the person, if there is ever a login. */
+  /** In Pocket ID. Without a login, only to recognize the person later. */
   username: string | null
   /** Went through the welcome, or skipped it. */
   is_onboarded: boolean
+  /** What was stored without a login can be theirs, if they say so. */
+  offers_local_data: boolean
 }
 
 /** Only what comes is changed. An empty text is no answer. */
@@ -38,5 +42,28 @@ export function useSaveSession() {
       queryClient.setQueryData(sessionQuery.queryKey, session)
       return session
     },
+  })
+}
+
+/** The person says that what was stored without a login is theirs. */
+export function useTakeLocalData() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: async () => {
+      const session = await request<Session>('/api/auth/local-data', { method: 'PUT' })
+      await queryClient.cancelQueries()
+      // Everything that was read is of the empty account, which is gone.
+      queryClient.removeQueries({ type: 'inactive' })
+      queryClient.setQueryData(sessionQuery.queryKey, session)
+    },
+    // Also when the answer was lost: the offer is only there while it is true.
+    onError: () => queryClient.invalidateQueries({ queryKey: sessionQuery.queryKey }),
+  })
+}
+
+export function useSignOut() {
+  return useMutation({
+    mutationFn: () => request<unknown>('/api/auth/logout', { method: 'POST' }),
+    onSuccess: signedOut,
   })
 }

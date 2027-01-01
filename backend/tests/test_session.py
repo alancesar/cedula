@@ -14,7 +14,13 @@ from tests.ofx_files import make_ofx
 from tests.test_transactions import LOCAL, buy, import_file
 
 SESSION = "/api/session"
-NEW = {"mode": "local", "name": None, "username": None, "is_onboarded": False}
+NEW = {
+    "mode": "local",
+    "name": None,
+    "username": None,
+    "is_onboarded": False,
+    "offers_local_data": False,
+}
 
 
 @pytest.fixture

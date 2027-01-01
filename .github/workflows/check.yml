@@ -104,3 +104,34 @@ jobs:
           docker stop -t 10 "$name" >/dev/null
           exit_code="$(docker inspect -f '{{.State.ExitCode}}' "$name")"
           [ "$exit_code" = "0" ]
+      # The same image with a login. Nothing answers at this issuer: the app must start
+      # without it, and still give nothing to who did not sign in.
+      - name: Smoke test container with a login
+        run: |
+          name="cedula-login-ci"
+          finish() {
+            status=$?
+            trap - EXIT
+            if [ "$status" -ne 0 ]; then docker logs "$name" 2>&1 || true; fi
+            docker rm -f "$name" >/dev/null 2>&1 || true
+            exit "$status"
+          }
+          trap finish EXIT
+          docker run -d --name "$name" \
+            -p 127.0.0.1:18001:8000 \
+            -e CEDULA_PUBLIC_URL=https://cedula.example.test \
+            -e CEDULA_OIDC_ISSUER=https://id.example.test \
+            -e CEDULA_OIDC_CLIENT_ID=cedula \
+            -e CEDULA_OIDC_CLIENT_SECRET=invented \
+            cedula:ci
+          for _ in $(seq 60); do
+            health="$(docker inspect -f '{{.State.Health.Status}}' "$name")"
+            if [ "$health" = "healthy" ]; then break; fi
+            if [ "$health" = "unhealthy" ]; then echo "Container became unhealthy."; exit 1; fi
+            sleep 1
+          done
+          status() { curl -s -o /dev/null -w '%{http_code}' -H "Host: cedula.example.test" "$@"; }
+          [ "$(status http://127.0.0.1:18001/api/health)" = "200" ]
+          [ "$(status http://127.0.0.1:18001/api/categories)" = "401" ]
+          [ "$(status -X POST http://127.0.0.1:18001/mcp)" = "404" ]
+          [ "$(status -H "Accept: text/html" http://127.0.0.1:18001/extrato)" = "200" ]

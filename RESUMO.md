@@ -11,10 +11,11 @@ Aplicação local para entender para onde foi o dinheiro do cartão de crédito.
 - Um cartão (Nubank), com o modelo de dados preparado para mais cartões.
 - Só gastos.
 - Upload, categorização e tags manuais, extrato e análise.
-- Execução local, sem autenticação.
+- Execução local. O login é opcional: sem ele, há exatamente um usuário.
+- Com o login, pelo Pocket ID (OIDC), cada pessoa vê só os próprios dados.
 - Depois da V1, acesso opcional por um agente, pelo servidor MCP local.
 
-Fica para depois: entradas, salários e rendas (V2); mais cartões (V2); orçamento e metas; projeção de parcelas futuras; LLM local; autenticação; Docker; Postgres.
+Fica para depois: entradas, salários e rendas (V2); mais cartões (V2); orçamento e metas; projeção de parcelas futuras; LLM local; Docker; Postgres.
 
 ## Regras
 
@@ -58,8 +59,9 @@ Fica para depois: entradas, salários e rendas (V2); mais cartões (V2); orçame
 2. **Extrato**: tabela como a fatura, com filtros, edição de categoria e tags (individual e em lote) e IOF agrupado.
 3. **Análise**: distribuição do mês por categoria e evolução mês a mês, com filtros por estabelecimento, categoria e tag, que listam só o que aparece no mês escolhido.
 4. **Categorias**: criar, renomear e remover.
-5. **Boas-vindas**: no primeiro uso, nome e usuário do Pocket ID (opcionais), categorias iniciais e primeira fatura. Dá para pular, e não volta a aparecer.
-6. **Identificação**: o nome e o usuário do Pocket ID, para mudar depois.
+5. **Boas-vindas**: no primeiro uso, nome e usuário do Pocket ID (opcionais), categorias iniciais e primeira fatura. Dá para pular, e não volta a aparecer. Com login, não pede nome nem usuário, e pergunta a quem usava sem login se os dados guardados são seus.
+6. **Identificação**: o nome e o usuário do Pocket ID, para mudar depois. Só sem login.
+7. **Entrar**: com login, no lugar de qualquer tela, para quem ainda não entrou ou teve a sessão encerrada.
 
 Estados que valem desenhar: nenhuma fatura importada, lançamentos sem categoria, um único mês no gráfico de evolução.
 

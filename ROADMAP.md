@@ -18,7 +18,7 @@ Todas decididas em 29/12/2026.
 | D1 | Ao remover uma categoria, o que acontece com os lançamentos dela? | 12 | Ficam sem categoria (é o que está desenhado) |
 | D2 | A categoria Ajustes pode ser renomeada ou removida? O sistema a usa em "Ajuste a crédito". | 12 | Pode ser renomeada, não removida (o desenho hoje mostra "Remover", que não deve aparecer para ela) |
 | D3 | O projeto terá repositório no GitHub? | 1 | Sim, privado, com um PR por item |
-| D4 | Dependências fora do resumo: React Router e TanStack Query no front; pytest, httpx e Ruff no back; Vitest e Testing Library nos testes do front. | 1 | Aprovadas, junto com o que o shadcn/ui instala (Radix, lucide-react, class-variance-authority, clsx, tailwind-merge) e as fontes pelo @fontsource. No item 1, o httpx2 substituiu o httpx e o cn substituiu clsx + tailwind-merge; também aprovados: uvicorn, oxlint, jsdom, @testing-library/dom, @vitejs/plugin-react, @tailwindcss/vite, @types/react, @types/react-dom, @types/node, shadcn e tw-animate-css. No item 11, o cmdk, que o shadcn/ui usa no menu com busca. No item 18, o mcp, SDK oficial do protocolo. Qualquer outra pede aprovação |
+| D4 | Dependências fora do resumo: React Router e TanStack Query no front; pytest, httpx e Ruff no back; Vitest e Testing Library nos testes do front. | 1 | Aprovadas, junto com o que o shadcn/ui instala (Radix, lucide-react, class-variance-authority, clsx, tailwind-merge) e as fontes pelo @fontsource. No item 1, o httpx2 substituiu o httpx e o cn substituiu clsx + tailwind-merge; também aprovados: uvicorn, oxlint, jsdom, @testing-library/dom, @vitejs/plugin-react, @tailwindcss/vite, @types/react, @types/react-dom, @types/node, shadcn e tw-animate-css. No item 11, o cmdk, que o shadcn/ui usa no menu com busca. No item 18, o mcp, SDK oficial do protocolo. No item 22, o pyjwt (com cryptography) e o httpx2, que o mcp já instalava, passaram a ser usados pelo servidor. Qualquer outra pede aprovação |
 
 ## Design
 
@@ -207,8 +207,9 @@ Decidido em 01/01/2027: cada pessoa vê só os próprios dados, em um banco úni
   - A identificação também abre pelo cabeçalho, para quem já usava a aplicação.
   - Pronto quando: um banco novo mostra as boas-vindas, um banco com faturas não mostra, e pular não volta a perguntar.
 
-- [ ] **22. Entrar pelo Pocket ID** (Blocked by: 21)
-  - Login por OIDC, ligado por variáveis de ambiente. Quem usava sem login confirma, no primeiro acesso, que os dados locais são seus.
+- [x] **22. Entrar pelo Pocket ID** (Blocked by: 21)
+  - Login por OIDC, ligado por variáveis de ambiente. Quem usava sem login confirma, no primeiro acesso, que os dados locais são seus. Quem não informou o usuário do Pocket ID usa `make adopt`.
+  - Com o login ligado, `/mcp` fica fechado até o item 23.
   - Pronto quando: com o login ligado, nenhuma rota da API responde dados sem sessão, e o vínculo mantém o usuário e todas as linhas.
 
 - [ ] **23. Autenticar os agentes** (Blocked by: 22)
