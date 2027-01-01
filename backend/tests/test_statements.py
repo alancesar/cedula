@@ -10,10 +10,12 @@ from fastapi.testclient import TestClient
 from sqlalchemy import Engine, event, select, text
 from sqlalchemy.orm import Session
 
+from app.database import UserSession
 from app.interpretation import interpret_transactions
 from app.main import app
 from app.models import (
     ADJUSTMENTS_KEY,
+    LOCAL_USER_ID,
     Base,
     Card,
     Category,
@@ -83,7 +85,7 @@ def assert_error(response, status: int, code: str, detail: str) -> None:
 
 def stored(engine: Engine, month: str = DECEMBER) -> list[Transaction]:
     """The month's transactions, in the order they were inserted."""
-    with Session(engine) as session:
+    with UserSession(engine, LOCAL_USER_ID) as session:
         return list(
             session.scalars(
                 select(Transaction)
@@ -99,7 +101,7 @@ def assert_stored_like_the_file(engine: Engine, month: str, content: bytes) -> N
     expected = interpret_transactions(parsed.transactions)
     rows = stored(engine, month)
     positions = {row.id: position for position, row in enumerate(rows)}
-    with Session(engine) as session:
+    with UserSession(engine, LOCAL_USER_ID) as session:
         merchants = {m.id: m.name for m in session.scalars(select(Merchant))}
         statement = session.scalars(
             select(Statement).where(Statement.file_hash == parsed.file_hash)
@@ -170,7 +172,7 @@ def categorize(
     query = select(Transaction).where(Transaction.description == description)
     if fitid is not None:
         query = query.where(Transaction.fitid == fitid)
-    with Session(engine) as session, session.begin():
+    with UserSession(engine, LOCAL_USER_ID) as session, session.begin():
         row = session.scalars(query.order_by(Transaction.id)).all()[position]
         row.category_id = category_id(session, category)
         for name in tags:
@@ -179,7 +181,7 @@ def categorize(
 
 
 def remember(engine: Engine, merchant: str, category: str) -> None:
-    with Session(engine) as session, session.begin():
+    with UserSession(engine, LOCAL_USER_ID) as session, session.begin():
         row = session.scalars(
             select(Merchant).where(Merchant.name == merchant)
         ).one_or_none()
@@ -191,7 +193,7 @@ def remember(engine: Engine, merchant: str, category: str) -> None:
 
 def categories(engine: Engine, month: str = DECEMBER) -> list[str | None]:
     """Category names of the month's transactions, in file order."""
-    with Session(engine) as session:
+    with UserSession(engine, LOCAL_USER_ID) as session:
         names = {c.id: c.name for c in session.scalars(select(Category))}
     return [
         None if row.category_id is None else names[row.category_id]
@@ -201,7 +203,7 @@ def categories(engine: Engine, month: str = DECEMBER) -> list[str | None]:
 
 def tags(engine: Engine, month: str = DECEMBER) -> list[list[str]]:
     ids = [row.id for row in stored(engine, month)]
-    with Session(engine) as session:
+    with UserSession(engine, LOCAL_USER_ID) as session:
         return [
             sorted(tag.name for tag in session.get_one(Transaction, id_).tags)
             for id_ in ids
@@ -336,7 +338,7 @@ def test_the_flag_on_a_free_month_imports(client, engine):
 
 
 def add_other_card_statement(engine: Engine, *transactions: Transaction) -> None:
-    with Session(engine) as session, session.begin():
+    with UserSession(engine, LOCAL_USER_ID) as session, session.begin():
         card = Card(name="Outro cartão")
         session.add(card)
         session.flush()
@@ -375,12 +377,13 @@ def test_new_merchants_are_created_once_by_exact_name(client, engine):
     import_file(client, engine, make_ofx(buy("Loja"), buy("LOJA"), buy("LOJA")))
 
     assert categories(engine) == ["Mercado", None, None]
-    with Session(engine) as session:
-        assert session.scalars(select(Merchant.name)).all() == ["Loja", "LOJA"]
+    with UserSession(engine, LOCAL_USER_ID) as session:
+        names = session.scalars(select(Merchant.name).order_by(Merchant.id)).all()
+        assert names == ["Loja", "LOJA"]
 
 
 def test_adjustments_category_is_found_after_a_rename(client, engine):
-    with Session(engine) as session, session.begin():
+    with UserSession(engine, LOCAL_USER_ID) as session, session.begin():
         session.scalars(
             select(Category).where(Category.system_key == ADJUSTMENTS_KEY)
         ).one().name = "Créditos"
@@ -483,7 +486,7 @@ def test_only_the_first_installment_is_inherited(client, engine):
 
 def test_first_installment_on_another_card_is_not_inherited(client, engine):
     remember(engine, "Loja", "Mercado")
-    with Session(engine) as session:
+    with UserSession(engine, LOCAL_USER_ID) as session:
         merchant_id = session.scalars(select(Merchant.id)).one()
         clothes_id = category_id(session, "Vestuário")
     add_other_card_statement(
@@ -669,7 +672,7 @@ def test_a_refund_ignores_a_purchase_of_a_later_statement(client, engine):
 
 
 def test_a_refund_ignores_the_purchase_of_another_card(client, engine):
-    with Session(engine) as session:
+    with UserSession(engine, LOCAL_USER_ID) as session:
         clothes_id = category_id(session, "Vestuário")
     add_other_card_statement(
         engine,
@@ -924,8 +927,9 @@ def test_unique_conflict_is_a_clear_error(client, engine):
             text(
                 "CREATE TRIGGER other BEFORE INSERT ON statements BEGIN "
                 "INSERT INTO statements "
-                "(card_id, month, period_start, period_end, file_hash) VALUES "
-                "(NEW.card_id, NEW.month, NEW.period_start, NEW.period_end, 'x'); END"
+                "(user_id, card_id, month, period_start, period_end, file_hash) "
+                "VALUES (NEW.user_id, NEW.card_id, NEW.month, NEW.period_start, "
+                "NEW.period_end, 'x'); END"
             )
         )
     before = dump(engine)

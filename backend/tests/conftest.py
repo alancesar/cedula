@@ -8,7 +8,8 @@ from fastapi.testclient import TestClient
 from sqlalchemy import Engine
 from sqlalchemy.orm import Session
 
-from app.database import create_db_engine, database_url
+from app.database import UserSession, create_db_engine, database_url
+from app.models import LOCAL_USER_ID
 from tests.analysis_check import ANALYSIS, check_analysis
 
 PYPROJECT = Path(__file__).resolve().parents[1] / "pyproject.toml"
@@ -52,5 +53,5 @@ def engine(alembic_config: Config) -> Iterator[Engine]:
 
 @pytest.fixture
 def session(engine: Engine) -> Iterator[Session]:
-    with Session(engine) as session:
+    with UserSession(engine, LOCAL_USER_ID) as session:
         yield session

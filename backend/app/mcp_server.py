@@ -25,7 +25,7 @@ from starlette.types import ASGIApp, Receive, Scope, Send
 
 from app.analysis import Analysis, analyze
 from app.categories import Named, create_category, rename_category
-from app.database import take_write_lock
+from app.database import UserSession, take_write_lock
 from app.editing import OlderTransaction, change_categories, change_tags
 from app.errors import ApiError, invalid_request, known_database_error
 from app.importing import (
@@ -41,6 +41,7 @@ from app.listing import (
     matched_counts,
     merchant_names,
 )
+from app.models import LOCAL_USER_ID
 from app.months import month_text, to_month
 from app.ofx import FILE_TOO_LARGE, MAX_FILE_BYTES, InvalidOfxError, parse_ofx
 from app.refs import SHORT_REF_PATTERN, expand_refs, short_hash, short_ref
@@ -469,7 +470,7 @@ class McpRoute:
 def _transaction(engine: Engine) -> Iterator[Session]:
     """A new transaction, whose refusals reach the agent with code and message."""
     try:
-        with Session(engine) as session, session.begin():
+        with UserSession(engine, LOCAL_USER_ID) as session, session.begin():
             yield session
     except ApiError as error:
         raise _refusal(error) from error

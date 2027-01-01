@@ -6,6 +6,7 @@ from sqlalchemy import (
     Column,
     Enum,
     ForeignKey,
+    ForeignKeyConstraint,
     MetaData,
     String,
     Table,
@@ -17,6 +18,9 @@ from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
 
 # Identifies the Ajustes category even after it is renamed.
 ADJUSTMENTS_KEY = "adjustments"
+
+# The user of the app without a login, made by the migration. It always exists.
+LOCAL_USER_ID = 1
 
 
 class Base(DeclarativeBase):
@@ -39,55 +43,114 @@ class TransactionType(StrEnum):
     PAYMENT = "payment"
 
 
-class Card(Base):
+class User(Base):
+    __tablename__ = "users"
+    __table_args__ = (
+        UniqueConstraint("issuer", "subject"),
+        CheckConstraint("(issuer IS NULL) = (subject IS NULL)", name="identity"),
+        # Otherwise nobody could ever be this user.
+        CheckConstraint(
+            f"id = {LOCAL_USER_ID} OR issuer IS NOT NULL", name="reachable"
+        ),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    # The identity: who issued it, and its name for the person, which never changes.
+    # The local user can have one too.
+    issuer: Mapped[str | None] = mapped_column(String(255))
+    subject: Mapped[str | None] = mapped_column(String(255))
+    # These two can change, so they never say who the user is.
+    username: Mapped[str | None] = mapped_column(String(255))
+    name: Mapped[str | None] = mapped_column(String(255))
+    # Went through, or skipped, the welcome page.
+    is_onboarded: Mapped[bool]
+
+
+class LoginSession(Base):
+    __tablename__ = "sessions"
+
+    # Of the token in the cookie: who reads the database cannot use it.
+    token_hash: Mapped[str] = mapped_column(String(64), primary_key=True)
+    user_id: Mapped[int] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), index=True
+    )
+    # Seconds since the Unix epoch.
+    expires_at: Mapped[int]
+
+
+class Owned:
+    """What belongs to a user. `UserSession` only reaches the rows of its own."""
+
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+
+
+class Card(Owned, Base):
     __tablename__ = "cards"
+    __table_args__ = (
+        UniqueConstraint("user_id", "name"),
+        # For the foreign key of the statements.
+        UniqueConstraint("id", "user_id"),
+    )
 
     id: Mapped[int] = mapped_column(primary_key=True)
-    name: Mapped[str] = mapped_column(String(100), unique=True)
+    name: Mapped[str] = mapped_column(String(100))
 
 
-class Category(Base):
+class Category(Owned, Base):
     __tablename__ = "categories"
+    __table_args__ = (
+        UniqueConstraint("user_id", "name"),
+        UniqueConstraint("user_id", "system_key"),
+    )
 
     id: Mapped[int] = mapped_column(primary_key=True)
-    name: Mapped[str] = mapped_column(String(100), unique=True)
+    name: Mapped[str] = mapped_column(String(100))
     # Set only on categories the system relies on, which cannot be removed.
-    system_key: Mapped[str | None] = mapped_column(String(50), unique=True)
+    system_key: Mapped[str | None] = mapped_column(String(50))
 
 
-class Tag(Base):
+class Tag(Owned, Base):
     __tablename__ = "tags"
+    __table_args__ = (UniqueConstraint("user_id", "name"),)
 
     id: Mapped[int] = mapped_column(primary_key=True)
-    name: Mapped[str] = mapped_column(String(100), unique=True)
+    name: Mapped[str] = mapped_column(String(100))
 
 
-class Merchant(Base):
+class Merchant(Owned, Base):
     __tablename__ = "merchants"
+    __table_args__ = (UniqueConstraint("user_id", "name"),)
 
     id: Mapped[int] = mapped_column(primary_key=True)
-    name: Mapped[str] = mapped_column(String(255), unique=True)
+    name: Mapped[str] = mapped_column(String(255))
     # Category remembered for future imports.
     category_id: Mapped[int | None] = mapped_column(
         ForeignKey("categories.id", ondelete="SET NULL"), index=True
     )
 
 
-class Statement(Base):
+class Statement(Owned, Base):
     __tablename__ = "statements"
     __table_args__ = (
         UniqueConstraint("card_id", "month"),
+        UniqueConstraint("user_id", "file_hash"),
+        # The card is of the same user.
+        ForeignKeyConstraint(
+            ["card_id", "user_id"], ["cards.id", "cards.user_id"], ondelete="RESTRICT"
+        ),
         CheckConstraint(extract("day", column("month")) == 1, name="month_first_day"),
         CheckConstraint("period_start <= period_end", name="period_order"),
     )
 
     id: Mapped[int] = mapped_column(primary_key=True)
-    card_id: Mapped[int] = mapped_column(ForeignKey("cards.id", ondelete="RESTRICT"))
+    # Nothing that was imported goes away with its user.
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="RESTRICT"))
+    card_id: Mapped[int]
     # Closing month, stored as its first day.
     month: Mapped[date]
     period_start: Mapped[date]
     period_end: Mapped[date]
-    file_hash: Mapped[str] = mapped_column(String(64), unique=True)
+    file_hash: Mapped[str] = mapped_column(String(64))
 
 
 transaction_tags = Table(
@@ -108,6 +171,7 @@ transaction_tags = Table(
 
 
 class Transaction(Base):
+    # Its user is the statement's.
     __tablename__ = "transactions"
     __table_args__ = (
         # A CHECK that evaluates to NULL passes, hence the explicit IS NOT NULL.
