@@ -232,7 +232,10 @@ def change_tags(
         raise unknown_tag()
 
     current: defaultdict[int, set[int]] = defaultdict(set)
-    for transaction_id, tag_id in session.execute(select(transaction_tags)):
+    for transaction_id, tag_id in session.execute(
+        # Only through Transaction does the session's filter reach them.
+        select(transaction_tags).join(Transaction)
+    ):
         current[transaction_id].add(tag_id)
     used = {tag_id for tag_ids in current.values() for tag_id in tag_ids}
 

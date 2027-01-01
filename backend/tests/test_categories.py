@@ -547,7 +547,9 @@ def test_a_rename_waits_for_another_write_and_sees_it(client, engine):
             with pytest.raises(TimeoutError):
                 waiting.result(timeout=0.3)
             # Only the app sees the two spellings as the same name.
-            connection.execute(text("INSERT INTO categories (name) VALUES ('bichos')"))
+            connection.execute(
+                text("INSERT INTO categories (user_id, name) VALUES (1, 'bichos')")
+            )
         response = waiting.result(timeout=10)
 
     assert_error(response, exists("bichos"))
