@@ -4,6 +4,7 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends, Request
 from pydantic import BaseModel
+from sqlalchemy.orm import Session
 
 from app.database import SessionDep
 from app.errors import ApiError
@@ -87,7 +88,11 @@ FileContent = Annotated[bytes, Depends(read_file)]
 @router.get("")
 def read_statements(session: SessionDep) -> list[ListedStatement]:
     with session.begin():
-        statements = list_statements(session)
+        return listed_statements(session)
+
+
+def listed_statements(session: Session) -> list[ListedStatement]:
+    """The caller owns the transaction."""
     return [
         ListedStatement(
             month=month_text(statement.month),
@@ -96,7 +101,7 @@ def read_statements(session: SessionDep) -> list[ListedStatement]:
             pending_count=statement.pending_count,
             **asdict(statement.counts),
         )
-        for statement in statements
+        for statement in list_statements(session)
     ]
 
 
