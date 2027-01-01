@@ -77,19 +77,21 @@ export function AnalysisPage() {
   // Of the numbers on screen, which can still be the previous ones.
   const isFiltered = data !== undefined && isAnalysisFiltered(data.filters)
   const hasSpending = analysis != null && analysis.matched_count > analysis.payment_count
-  const message = isEmpty
-    ? 'Nenhuma fatura por aqui'
-    : isUnknownMonth
-      ? 'Não há fatura importada neste mês'
-      : unknownFilter
-        ? unknownFilterText[unknownFilter]
-        : !analysis || hasSpending
-          ? ''
-          : analysis.matched_count > 0
-            ? 'Só há pagamentos, que não entram no total'
-            : isFiltered
-              ? 'Nenhum lançamento com estes filtros'
-              : 'Esta fatura não tem lançamentos'
+  const message = isWaiting
+    ? ''
+    : isEmpty
+      ? 'Nenhuma fatura por aqui'
+      : isUnknownMonth
+        ? 'Não há fatura importada neste mês'
+        : unknownFilter
+          ? unknownFilterText[unknownFilter]
+          : !analysis || hasSpending
+            ? ''
+            : analysis.matched_count > 0
+              ? 'Só há pagamentos, que não entram no total'
+              : isFiltered
+                ? 'Nenhum lançamento com estes filtros'
+                : 'Esta fatura não tem lançamentos'
   const chosenMonth = filters.month ?? data?.statements[0]?.month
   const status = !isPlaceholderData
     ? analysis && hasSpending

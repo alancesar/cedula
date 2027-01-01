@@ -18,6 +18,8 @@ let edits: Record<string, unknown>[]
 /** For the session's requests. */
 let failure: 'down' | { code: string; detail: string } | null
 let isHeld: boolean
+/** What the list of statements waits for. */
+let statementsGate: Promise<void> | null
 let release: () => Promise<void>
 
 beforeEach(() => {
@@ -26,6 +28,7 @@ beforeEach(() => {
   edits = []
   failure = null
   isHeld = false
+  statementsGate = null
   vi.stubGlobal('fetch', async (url: string, init: RequestInit = {}) => {
     const { pathname, searchParams } = new URL(url, 'http://localhost')
     if (pathname === '/api/session') {
@@ -54,6 +57,7 @@ beforeEach(() => {
       return Response.json(asked)
     }
     if (pathname === '/api/statements') {
+      await statementsGate
       return Response.json(Object.keys(store).map((month) => summary(month, store[month])))
     }
     if (pathname === '/api/analysis') return Response.json(analyzed(store, searchParams))
@@ -153,6 +157,39 @@ test('quem saiu delas e importou não é levado de volta', async () => {
   expect(screen.getByRole('list', { name: 'Mês a mês' })).toBeTruthy()
 })
 
+test('enquanto a leitura vazia é refeita, nada diz que não há fatura', async () => {
+  const router = await open('/')
+  await act(() => router.navigate('/enviar-fatura'))
+  store = { '2027-03': [group(line('Quitanda do Porto', 5230))] }
+  let answer = () => {}
+  statementsGate = new Promise((resolve) => (answer = resolve))
+
+  await act(() => router.navigate('/'))
+  await settle()
+
+  expect(at(router)).toBe('/')
+  expect(screen.getByText('Carregando a análise…')).toBeTruthy()
+  expect(screen.queryByText('Nenhuma fatura por aqui')).toBeNull()
+
+  answer()
+  await settle()
+  expect(screen.getByRole('list', { name: 'Mês a mês' })).toBeTruthy()
+})
+
+test('se a leitura vazia não pode ser refeita, ela não leva para lá', async () => {
+  const router = await open('/')
+  await act(() => router.navigate('/enviar-fatura'))
+  statementsGate = Promise.reject(new TypeError('Failed to fetch'))
+
+  await act(() => router.navigate('/'))
+  // The reading has a second try, one second later.
+  await act(async () => void (await new Promise((resolve) => setTimeout(resolve, 1100))))
+  await settle()
+
+  expect(at(router)).toBe('/')
+  expect(screen.getByRole('alert').textContent).toContain('Não foi possível atualizar')
+})
+
 test('quem saiu delas sem importar ainda volta para lá', async () => {
   const router = await open('/')
   await act(() => router.navigate('/extrato'))
@@ -186,10 +223,7 @@ test('enquanto não se sabe, a Análise vazia não aparece', async () => {
   const router = await open('/')
 
   expect(at(router)).toBe('/')
-  expect(screen.queryAllByText('Nenhuma fatura por aqui')).toEqual(
-    // Only for screen readers, until the answer comes.
-    screen.queryAllByRole('status'),
-  )
+  expect(screen.queryByText('Nenhuma fatura por aqui')).toBeNull()
   expect(screen.getByText('Carregando a análise…')).toBeTruthy()
 
   await release()
