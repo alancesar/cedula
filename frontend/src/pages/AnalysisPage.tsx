@@ -69,8 +69,10 @@ export function AnalysisPage() {
   const analysis = data?.analysis
   const unknownFilter = data?.unknownFilter
   const isEmpty = data?.statements.length === 0
-  // If it cannot be read, the empty page still leads to Upload.
-  const isWaiting = isEmpty && session.isPending
+  const isNew = isEmpty && session.data?.is_onboarded === false
+  // "Empty" can be from before an import: only a reading that just came leads to the
+  // welcome. If the session cannot be read, the empty page still leads to Upload.
+  const isWaiting = isEmpty && (session.isPending || (isNew && isFetching))
   const isUnknownMonth = data !== undefined && !isEmpty && !analysis && !unknownFilter
   // Of the numbers on screen, which can still be the previous ones.
   const isFiltered = data !== undefined && isAnalysisFiltered(data.filters)
@@ -106,7 +108,7 @@ export function AnalysisPage() {
     </Button>
   )
 
-  if (isEmpty && session.data?.is_onboarded === false) {
+  if (isNew && !isFetching && !error) {
     return <Navigate to="/boas-vindas" replace />
   }
 

@@ -74,6 +74,7 @@ def test_an_answer_can_be_taken_back(client, empty):
         ({"is_onboarded": None}, "invalid_request"),
         ({"issuer": "https://id.example.com"}, "invalid_request"),
         ({"id": 2}, "invalid_request"),
+        ({"name": "Ana", "id": 2}, "invalid_request"),
         ({}, "invalid_request"),
     ],
 )

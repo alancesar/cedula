@@ -1,4 +1,4 @@
-import { useId, useRef, useState, type ReactNode, type Ref } from 'react'
+import { useId, useRef, useState, type KeyboardEvent, type ReactNode, type Ref } from 'react'
 import { ActionButton } from '@/components/ActionButton'
 import { Input } from '@/components/ui/input'
 import { ApiError } from '@/lib/api'
@@ -9,13 +9,16 @@ import { useSaveSession, type Session } from '@/lib/session-api'
 export function IdentityForm({
   session,
   submitLabel,
+  savedText,
   onSaved,
   children,
 }: {
   /** What the fields start with. Later readings do not replace what is being typed. */
   session: Session
   submitLabel: string
-  onSaved: () => void
+  /** Said beside the button, until the next change. */
+  savedText?: string
+  onSaved?: () => void
   /** Beside the button. */
   children?: ReactNode
 }) {
@@ -23,7 +26,7 @@ export function IdentityForm({
   const [username, setUsername] = useState(session.username ?? '')
   const nameRef = useRef<HTMLInputElement>(null)
   const usernameRef = useRef<HTMLInputElement>(null)
-  const { mutate, isPending, error, reset } = useSaveSession()
+  const { mutate, isPending, isSuccess, error, reset } = useSaveSession()
   const code = error instanceof ApiError ? error.code : null
   const nameError = code === 'invalid_name' ? error!.message : null
   const usernameError = code === 'invalid_username' ? error!.message : null
@@ -35,7 +38,12 @@ export function IdentityForm({
     mutate(
       { name, username },
       {
-        onSuccess: onSaved,
+        onSuccess: (stored) => {
+          // Without the extra spaces.
+          setName(stored.name ?? '')
+          setUsername(stored.username ?? '')
+          onSaved?.()
+        },
         onError: (cause) => {
           if (!(cause instanceof ApiError)) return
           if (cause.code === 'invalid_name') nameRef.current?.focus()
@@ -46,13 +54,7 @@ export function IdentityForm({
   }
 
   return (
-    <form
-      className="flex w-full flex-col gap-6"
-      onSubmit={(event) => {
-        event.preventDefault()
-        save()
-      }}
-    >
+    <div className="flex w-full flex-col gap-6">
       <div className="flex flex-wrap gap-x-6 gap-y-5">
         <Field
           ref={nameRef}
@@ -65,6 +67,7 @@ export function IdentityForm({
             setName(value)
             reset()
           }}
+          onConfirm={save}
         />
         <Field
           ref={usernameRef}
@@ -77,6 +80,7 @@ export function IdentityForm({
             setUsername(value)
             reset()
           }}
+          onConfirm={save}
         />
       </div>
       {failure && (
@@ -89,8 +93,13 @@ export function IdentityForm({
           {isPending ? 'Salvando…' : submitLabel}
         </ActionButton>
         {children}
+        {savedText !== undefined && (
+          <p role="status" className="font-medium">
+            {isSuccess && savedText}
+          </p>
+        )}
       </div>
-    </form>
+    </div>
   )
 }
 
@@ -102,6 +111,7 @@ function Field({
   error,
   isLocked,
   onChange,
+  onConfirm,
 }: {
   ref: Ref<HTMLInputElement>
   label: string
@@ -110,8 +120,16 @@ function Field({
   error: string | null
   isLocked: boolean
   onChange: (value: string) => void
+  /** With Enter. */
+  onConfirm: () => void
 }) {
   const id = useId()
+
+  function onKeyDown(event: KeyboardEvent) {
+    // As in NameField.
+    if (event.key === 'Enter' && !event.repeat && !event.nativeEvent.isComposing) onConfirm()
+  }
+
   return (
     <div className="flex min-w-60 flex-1 flex-col gap-1.5">
       <label htmlFor={id} className="font-semibold">
@@ -128,6 +146,7 @@ function Field({
         value={value}
         readOnly={isLocked}
         onChange={(event) => onChange(event.target.value)}
+        onKeyDown={onKeyDown}
         className="h-10 bg-card px-3.5 text-base md:text-base"
       />
       <p id={`${id}-ajuda`} aria-live="polite" className="text-sm/5 text-muted-foreground">

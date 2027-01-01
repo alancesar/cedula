@@ -29,6 +29,8 @@ beforeEach(() => {
   vi.stubGlobal('fetch', async (url: string, init: RequestInit = {}) => {
     const { pathname, searchParams } = new URL(url, 'http://localhost')
     if (pathname === '/api/session') {
+      // A held reading comes late, with what was true when it was asked.
+      const asked = session
       if (isHeld) {
         await new Promise<void>((resolve) => {
           release = async () => {
@@ -47,8 +49,9 @@ beforeEach(() => {
           if (field in edit) edit[field] = edit[field].trim() || null
         }
         session = { ...session, ...edit }
+        return Response.json(session)
       }
-      return Response.json(session)
+      return Response.json(asked)
     }
     if (pathname === '/api/statements') {
       return Response.json(Object.keys(store).map((month) => summary(month, store[month])))
@@ -106,6 +109,10 @@ async function press(name: string) {
   fireEvent.click(screen.getByRole('button', { name }))
   await settle()
 }
+async function pressEnter(label: string, options = {}) {
+  fireEvent.keyDown(field(label), { key: 'Enter', ...options })
+  await settle()
+}
 const identityLink = (name: string) =>
   within(screen.getByRole('banner')).queryByRole('link', { name })
 
@@ -130,6 +137,31 @@ test('quem já tem faturas não é levado para lá', async () => {
 
   expect(at(router)).toBe('/')
   expect(screen.getByRole('list', { name: 'Mês a mês' })).toBeTruthy()
+})
+
+test('quem saiu delas e importou não é levado de volta', async () => {
+  const router = await open('/')
+  expect(at(router)).toBe('/boas-vindas')
+  await act(() => router.navigate('/enviar-fatura'))
+  store = { '2027-03': [group(line('Quitanda do Porto', 5230))] }
+
+  await act(() => router.navigate('/'))
+  await settle()
+
+  expect(session.is_onboarded).toBe(false)
+  expect(at(router)).toBe('/')
+  expect(screen.getByRole('list', { name: 'Mês a mês' })).toBeTruthy()
+})
+
+test('quem saiu delas sem importar ainda volta para lá', async () => {
+  const router = await open('/')
+  await act(() => router.navigate('/extrato'))
+  await settle()
+
+  await act(() => router.navigate('/'))
+  await settle()
+
+  expect(at(router)).toBe('/boas-vindas')
 })
 
 test('quem já passou por elas vê a Análise vazia, e o endereço leva de volta', async () => {
@@ -250,6 +282,18 @@ test('se pular não foi gravado, diz e continua ali', async () => {
   expect(at(router)).toBe('/')
 })
 
+test('o aviso de que pular falhou não segue para o outro passo', async () => {
+  await open('/boas-vindas')
+  failure = 'down'
+  await press('Pular boas-vindas')
+  failure = null
+
+  await press('Continuar')
+
+  expect(step()).toBe('Suas categorias')
+  expect(screen.queryByRole('alert')).toBeNull()
+})
+
 test('escolher o arquivo conclui e segue para o envio', async () => {
   const router = await open('/boas-vindas?passo=fatura')
   const input = document.querySelector<HTMLInputElement>('input[type=file]')!
@@ -280,6 +324,22 @@ test('um campo recusado mostra o motivo, recebe o foco e mantém o texto', async
   expect(input.getAttribute('aria-invalid')).toBeNull()
 })
 
+test('Enter em qualquer campo continua', async () => {
+  for (const label of ['Nome', 'Usuário do Pocket ID']) {
+    const router = await open('/boas-vindas')
+    // Held from before, or ending the composition of a character.
+    await pressEnter(label, { repeat: true })
+    await pressEnter(label, { isComposing: true })
+    expect(at(router)).toBe('/boas-vindas')
+
+    await pressEnter(label)
+
+    expect(at(router)).toBe('/boas-vindas?passo=categorias')
+    cleanup()
+  }
+  expect(edits).toHaveLength(2)
+})
+
 test('dois cliques enviam uma vez só', async () => {
   await open('/boas-vindas')
   isHeld = true
@@ -287,7 +347,7 @@ test('dois cliques enviam uma vez só', async () => {
   fireEvent.click(button)
   await settle()
   fireEvent.click(screen.getByRole('button', { name: 'Salvando…' }))
-  fireEvent.submit(document.querySelector('form')!)
+  await pressEnter('Nome')
 
   await release()
 
@@ -312,6 +372,42 @@ test('o cabeçalho leva à identificação, que mostra o que foi gravado', async
   expect(identityLink('Identificação')).toBeNull()
   // Only the welcome ends the welcome.
   expect(edits).toEqual([{ name: 'Ana', username: null }])
+})
+
+test('salvar mantém o foco, e "Salvo." só vale até a próxima mudança', async () => {
+  await open('/identificacao')
+  const button = screen.getByRole('button', { name: 'Salvar' })
+  // Already there, or a screen reader may not say what comes into it.
+  const saved = within(screen.getByRole('main')).getByRole('status')
+  expect(saved.textContent).toBe('')
+  button.focus()
+
+  await press('Salvar')
+
+  expect(document.activeElement).toBe(button)
+  expect(saved.isConnected).toBe(true)
+  expect(saved.textContent).toBe('Salvo.')
+
+  type('Usuário do Pocket ID', 'ana lima')
+  expect(saved.textContent).toBe('')
+  failure = { code: 'invalid_username', detail: 'Sem espaços.' }
+  await press('Salvar')
+  expect(saved.textContent).toBe('')
+  expect(screen.getByText('Sem espaços.')).toBeTruthy()
+})
+
+test('uma leitura de antes da mudança não a desfaz', async () => {
+  await open('/identificacao')
+  type('Nome', 'Ana')
+  isHeld = true
+  await act(async () => focusManager.setFocused(true))
+  await settle()
+  isHeld = false
+
+  await press('Salvar')
+  await release()
+
+  expect(identityLink('Ana')).toBeTruthy()
 })
 
 test('sem resposta, a identificação diz isso e tenta de novo', async () => {

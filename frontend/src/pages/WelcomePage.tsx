@@ -20,6 +20,7 @@ type Step = (typeof steps)[number]
 export function WelcomePage() {
   const query = useQuery(sessionQuery)
   const skip = useSaveSession()
+  const { reset: forgetFailure } = skip
   const navigate = useNavigate()
   const [params] = useSearchParams()
   const step = steps.find((each) => each === params.get('passo')) ?? steps[0]
@@ -32,7 +33,8 @@ export function WelcomePage() {
     if (focusedStep.current === step) return
     focusedStep.current = step
     headingRef.current?.focus()
-  }, [step])
+    forgetFailure()
+  }, [step, forgetFailure])
 
   // Also right after skipping: the page does not come back.
   if (query.data?.is_onboarded) return <Navigate to="/" replace />
