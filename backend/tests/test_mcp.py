@@ -715,6 +715,34 @@ def test_other_hosts_are_refused(http):
     assert response.status_code == 400
 
 
+def test_configured_hosts_work_on_mcp_too(engine, monkeypatch: pytest.MonkeyPatch):
+    from app.main import create_app
+
+    monkeypatch.setenv("CEDULA_ALLOWED_HOSTS", "cedula.example.com")
+    with TestClient(create_app(), LOCAL, headers=HEADERS) as client:
+        for host in ("cedula.example.com", "cedula.example.com:443", "127.0.0.1:8000"):
+            response = client.post("/mcp", json=LIST_STATEMENTS, headers={"Host": host})
+            assert response.status_code == 200, host
+
+        assert (
+            client.post(
+                "/mcp", json=LIST_STATEMENTS, headers={"Host": "other.example.com"}
+            ).status_code
+            == 400
+        )
+        assert (
+            client.post(
+                "/mcp",
+                json=LIST_STATEMENTS,
+                headers={
+                    "Host": "cedula.example.com",
+                    "Origin": "https://cedula.example.com",
+                },
+            ).status_code
+            == 403
+        )
+
+
 def test_opening_it_in_a_browser_does_not_show_the_page(http):
     browser = {"Accept": "text/html,*/*;q=0.8"}
 
