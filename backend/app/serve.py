@@ -9,10 +9,14 @@ from pathlib import Path
 
 import uvicorn
 from fastapi import FastAPI
+from sqlalchemy.exc import OperationalError
 from starlette.datastructures import MutableHeaders
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
+from app.auth_config import auth_config
+from app.database import create_db_engine, database_url
 from app.mcp_server import PATH as MCP_PATH
+from app.users import count_other_accounts
 
 HOST = "127.0.0.1"
 PORT = 8000
@@ -93,6 +97,25 @@ def create_served_app(build: Path) -> FastAPI:
     return app
 
 
+def warn_about_other_accounts() -> None:
+    """Without the login nobody reaches them, and nothing on the page says so."""
+    engine = create_db_engine(database_url())
+    try:
+        count = count_other_accounts(engine)
+    except OperationalError:
+        # Before the first migration there are none. The API says what is wrong.
+        return
+    finally:
+        engine.dispose()
+    if count:
+        accounts = "1 conta guardada" if count == 1 else f"{count} contas guardadas"
+        print(
+            f"O login está desligado, e há {accounts} neste banco. Os dados dessas "
+            "contas continuam nele, mas só aparecem com o login ligado.",
+            file=sys.stderr,
+        )
+
+
 class PortUnavailable(Exception):
     """The message can be shown to the user."""
 
@@ -137,6 +160,8 @@ class Server(uvicorn.Server):
 
 def check(port: int | None = None, host: str | None = None) -> None:
     try:
+        # Before the page and the database are changed.
+        auth_config()
         open_port(
             configured_port() if port is None else port,
             configured_host() if host is None else host,
@@ -155,6 +180,8 @@ def run(port: int | None = None, build: Path = BUILD, host: str | None = None) -
         print(error, file=sys.stderr)
         sys.exit(1)
 
+    if app.state.auth is None:
+        warn_about_other_accounts()
     config = uvicorn.Config(
         app,
         host=resolved_host,

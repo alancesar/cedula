@@ -1,8 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Outlet, ScrollRestoration, useLocation, useMatches } from 'react-router'
-import { AppHeader } from '@/components/AppHeader'
+import { AppHeader, LoginHeader } from '@/components/AppHeader'
+import { LoginPage } from '@/components/LoginPage'
 import { pageTitleId } from '@/components/PageTitle'
 import type { LayoutContext } from '@/lib/has-statements'
+import { useLoginNeed } from '@/lib/login'
 import { showsUploadLink, type UploadLinkRule } from '@/lib/upload-link'
 
 /** What each page tells the layout, in its route's `handle`. */
@@ -15,6 +17,7 @@ export function AppLayout() {
   const matches = useMatches()
   const { uploadLink } = matches[matches.length - 1].handle as PageHandle
   const { pathname } = useLocation()
+  const need = useLoginNeed()
   const mainRef = useRef<HTMLElement>(null)
   const focusedPath = useRef(pathname)
 
@@ -26,6 +29,11 @@ export function AppLayout() {
     mainRef.current?.focus({ preventScroll: true })
   }, [pathname])
 
+  // What was in use went away without the person asking, or with the button of Sair.
+  useEffect(() => {
+    if (need === 'ended' || need === 'signed-out') mainRef.current?.focus()
+  }, [need])
+
   return (
     <div className="mx-auto flex min-h-svh max-w-360 flex-col px-16 pb-16">
       <a
@@ -34,7 +42,11 @@ export function AppLayout() {
       >
         Pular para o conteúdo
       </a>
-      <AppHeader showUploadLink={showsUploadLink(uploadLink, hasStatements)} />
+      {need === null ? (
+        <AppHeader showUploadLink={showsUploadLink(uploadLink, hasStatements)} />
+      ) : (
+        <LoginHeader />
+      )}
       <main
         ref={mainRef}
         id="conteudo"
@@ -42,7 +54,7 @@ export function AppLayout() {
         aria-labelledby={pageTitleId}
         className="flex flex-col gap-6 pt-10 outline-none"
       >
-        <Outlet context={context} />
+        {need === null ? <Outlet context={context} /> : <LoginPage need={need} />}
       </main>
       <ScrollRestoration />
     </div>

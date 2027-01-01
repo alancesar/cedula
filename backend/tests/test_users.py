@@ -469,6 +469,19 @@ def test_the_app_only_opens_sessions_of_a_user():
     assert found == set()
 
 
+def test_only_the_login_opens_sessions_without_a_user():
+    """`AccountSession` has no filter either."""
+    folder = Path(mcp_server.__file__).parent
+    found = {
+        path.name
+        for path in folder.glob("*.py")
+        # Not where the class is defined.
+        if re.search(r"(?<!class )\bAccountSession\(", path.read_text())
+    }
+
+    assert found == {"adopt.py", "linking.py", "users.py"}
+
+
 def test_without_login_everything_is_the_local_users(act_as, engine, ana, bia):
     app.dependency_overrides.clear()
     import_file(act_as.client, STATEMENT)

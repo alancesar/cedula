@@ -1,4 +1,4 @@
-.PHONY: install run dev migrate check test lint build
+.PHONY: install run dev migrate adopt check test lint build
 
 install:
 	cd backend && uv sync --locked
@@ -30,6 +30,11 @@ dev:
 # Creates or updates the database: data/cedula.db, or CEDULA_DATABASE_URL.
 migrate:
 	cd backend && uv run --locked alembic upgrade head
+
+# Gives the data of the app without a login to who already signed in once:
+# make adopt NAME=ana, with the username of Pocket ID. It asks before changing it.
+adopt:
+	@cd backend && uv run --locked python -m app.adopt "$$NAME"
 
 # The gate for every change, also run by CI.
 check: lint test build

@@ -2,6 +2,7 @@ import type { RouteObject } from 'react-router'
 import { AppLayout, type PageHandle } from '@/components/AppLayout'
 import { AnalysisPage } from '@/pages/AnalysisPage'
 import { CategoriesPage } from '@/pages/CategoriesPage'
+import { EnterPage } from '@/pages/EnterPage'
 import { ErrorPage } from '@/pages/ErrorPage'
 import { IdentityPage } from '@/pages/IdentityPage'
 import { NotFoundPage } from '@/pages/NotFoundPage'
@@ -40,6 +41,11 @@ export const pages: RouteObject[] = [
     path: 'identificacao',
     element: <IdentityPage />,
     handle: { uploadLink: 'always' } satisfies PageHandle,
+  },
+  {
+    path: 'entrar',
+    element: <EnterPage />,
+    handle: { uploadLink: 'never' } satisfies PageHandle,
   },
   {
     path: '*',

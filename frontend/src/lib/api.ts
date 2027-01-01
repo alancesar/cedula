@@ -1,3 +1,5 @@
+import { askForLogin, noteAnswer } from '@/lib/login'
+
 /** The API refused, and `message` can be shown to the user. Nothing was saved. */
 export class ApiError extends Error {
   readonly code: string
@@ -31,9 +33,15 @@ export async function request<T>(
   } catch (cause) {
     throw new NoAnswerError('Sem resposta da API', { cause })
   }
-  if (response.ok) return body as T
+  if (response.ok) {
+    noteAnswer()
+    return body as T
+  }
   // A 500, or Vite's own error when the API is down, is not in this format.
-  if (isRefusal(body)) throw new ApiError(body.code, body.detail)
+  if (isRefusal(body)) {
+    if (body.code === 'login_required') askForLogin()
+    throw new ApiError(body.code, body.detail)
+  }
   throw new NoAnswerError(`A API respondeu ${response.status}`)
 }
 

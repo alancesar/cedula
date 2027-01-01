@@ -1,7 +1,8 @@
 import { useQuery } from '@tanstack/react-query'
 import { Link, useMatch } from 'react-router'
+import { ActionButton } from '@/components/ActionButton'
 import { Button } from '@/components/ui/button'
-import { sessionQuery } from '@/lib/session-api'
+import { sessionQuery, useSignOut } from '@/lib/session-api'
 import { cn } from '@/lib/utils'
 
 const links = [
@@ -14,11 +15,9 @@ export function AppHeader({ showUploadLink }: { showUploadLink: boolean }) {
   // If it cannot be read, only this link is missing.
   const { data: session } = useQuery(sessionQuery)
   return (
-    <header className="flex h-22 shrink-0 items-center justify-between">
+    <header className={bar}>
       <div className="flex items-center gap-12">
-        <p className="font-display text-[26px]/8 font-extrabold tracking-[-0.01em]">
-          Cédula
-        </p>
+        <Brand />
         <nav aria-label="Principal" className="flex gap-7">
           {links.map(({ to, label }) => (
             <PageLink key={to} to={to}>
@@ -31,6 +30,7 @@ export function AppHeader({ showUploadLink }: { showUploadLink: boolean }) {
         {session?.mode === 'local' && (
           <PageLink to="/identificacao">{session.name ?? 'Identificação'}</PageLink>
         )}
+        {session?.mode === 'oidc' && <Account name={session.name ?? session.username} />}
         {showUploadLink && (
           <Button asChild>
             <Link to="/enviar-fatura">
@@ -41,6 +41,46 @@ export function AppHeader({ showUploadLink }: { showUploadLink: boolean }) {
         )}
       </div>
     </header>
+  )
+}
+
+/** Before the login, every other address would only ask for it again. */
+export function LoginHeader() {
+  return (
+    <header className={bar}>
+      <Brand />
+    </header>
+  )
+}
+
+const bar = 'flex h-22 shrink-0 items-center justify-between'
+
+const Brand = () => (
+  <p className="font-display text-[26px]/8 font-extrabold tracking-[-0.01em]">Cédula</p>
+)
+
+function Account({ name }: { name: string | null }) {
+  const signOut = useSignOut()
+  return (
+    <>
+      {signOut.isError && (
+        <p role="alert" className="text-sm font-medium text-destructive">
+          Não foi possível sair. Tente de novo.
+        </p>
+      )}
+      {name !== null && (
+        <p className="truncate text-sm font-medium text-muted-foreground">{name}</p>
+      )}
+      <ActionButton
+        variant="outline"
+        size="default"
+        isBlocked={signOut.isPending}
+        onClick={signOut.mutate}
+        className="border-foreground bg-card"
+      >
+        Sair
+      </ActionButton>
+    </>
   )
 }
 

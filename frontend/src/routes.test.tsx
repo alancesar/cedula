@@ -62,6 +62,7 @@ const screens = [
   { path: '/enviar-fatura', title: 'Enviar fatura', current: [], upload: false },
   { path: '/boas-vindas', title: 'Boas-vindas', current: [], upload: false },
   { path: '/identificacao', title: 'Identificação', current: [], upload: true },
+  { path: '/entrar', title: 'Entrar', current: [], upload: false },
   { path: '/nao-existe', title: 'Página não encontrada', current: [], upload: true },
   { path: '/extrato/nao-existe', title: 'Página não encontrada', current: [], upload: true },
 ]

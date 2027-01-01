@@ -23,7 +23,13 @@ let statementsGate: Promise<void> | null
 let release: () => Promise<void>
 
 beforeEach(() => {
-  session = { mode: 'local', name: null, username: null, is_onboarded: false }
+  session = {
+    mode: 'local',
+    name: null,
+    username: null,
+    is_onboarded: false,
+    offers_local_data: false,
+  }
   store = {}
   edits = []
   failure = null

@@ -83,9 +83,20 @@ def _new_rows_are_the_users(session: UserSession, *_: object) -> None:
                 raise ValueError("The row belongs to another user.")
 
 
-def current_user_id() -> int:
-    """Whose data the request can reach. There is no login: always the local user's."""
-    return LOCAL_USER_ID
+class AccountSession(Session):
+    """A session on the accounts themselves, without the filter of `UserSession`.
+
+    Only for signing in and linking. Every query on what belongs to a user must say
+    which one.
+    """
+
+
+def current_user_id(request: Request) -> int:
+    """Whose data the request can reach. Without a login, always the local user's."""
+    if request.app.state.auth is None:
+        return LOCAL_USER_ID
+    # LoginGate found it. It refuses who did not sign in before any route runs.
+    return request.state.user_id
 
 
 UserDep = Annotated[int, Depends(current_user_id)]
