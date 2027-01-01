@@ -1,10 +1,9 @@
 import { useState, type Ref } from 'react'
-import { useQuery } from '@tanstack/react-query'
 import { ChevronDownIcon } from 'lucide-react'
+import type { NameOptions } from '@/components/NameSelect'
 import { PickerContent, PickerTrigger, usePicker } from '@/components/Picker'
 import { CommandGroup, CommandItem } from '@/components/ui/command'
 import { Popover } from '@/components/ui/popover'
-import { merchantsQuery } from '@/lib/analysis-api'
 import { findNames } from '@/lib/fold'
 
 const all = 'Todos os estabelecimentos'
@@ -13,19 +12,20 @@ const all = 'Todos os estabelecimentos'
 export function MerchantPicker({
   ref,
   value,
+  options: { data, isError },
   onChange,
 }: {
   ref: Ref<HTMLButtonElement>
   value: string | null
+  options: NameOptions
   onChange: (merchant: string | null) => void
 }) {
   const [text, setText] = useState('')
   const { popover } = usePicker(false, () => {}, () => setText(''))
-  const { data: names = [], isError, isSuccess } = useQuery({
-    ...merchantsQuery,
-    enabled: popover.open,
-  })
-  const found = findNames(names, text)
+  const names = data ?? []
+  // The one that is on can be from outside the chart's months.
+  const listed = value === null || names.includes(value) ? names : [value, ...names]
+  const found = findNames(listed, text)
 
   function choose(merchant: string | null) {
     onChange(merchant)
@@ -59,14 +59,14 @@ export function MerchantPicker({
             </CommandItem>
           </CommandGroup>
         )}
-        {found.length === 0 && (
+        {(found.length === 0 || names.length === 0) && (
           <p className="px-3 py-4 text-muted-foreground">
             {names.length > 0
               ? 'Nenhum estabelecimento com esse nome'
               : isError
                 ? 'Não foi possível carregar a lista'
-                : isSuccess
-                  ? 'Nenhum estabelecimento nas faturas'
+                : data
+                  ? 'Nenhum estabelecimento nestes meses'
                   : 'Carregando…'}
           </p>
         )}

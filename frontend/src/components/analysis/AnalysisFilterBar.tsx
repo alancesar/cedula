@@ -1,10 +1,9 @@
 import type { ReactNode, Ref } from 'react'
-import { useQuery } from '@tanstack/react-query'
 import { MerchantPicker } from '@/components/analysis/MerchantPicker'
 import { NameSelect } from '@/components/NameSelect'
+import type { AnalysisOptions } from '@/lib/analysis-api'
 import type { AnalysisFilters } from '@/lib/analysis-link'
 import { sameTag } from '@/lib/tag-name'
-import { categoriesQuery, tagsQuery } from '@/lib/transactions-api'
 
 export type AnalysisFilterRefs = {
   merchant: Ref<HTMLButtonElement>
@@ -14,25 +13,28 @@ export type AnalysisFilterRefs = {
 
 export function AnalysisFilterBar({
   filters: { merchant, category, tag },
+  options,
+  isError,
   onChange,
   refs,
   children,
 }: {
   filters: AnalysisFilters
+  /** Undefined until they are read. */
+  options: AnalysisOptions | undefined
+  isError: boolean
   onChange: (changes: Partial<AnalysisFilters>) => void
   refs: AnalysisFilterRefs
   /** On the right: what is left to categorize. */
   children: ReactNode
 }) {
-  const categories = useQuery(categoriesQuery)
-  const tags = useQuery(tagsQuery)
-
   return (
     <div role="search" className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 pt-6">
       <div className="flex flex-wrap gap-3">
         <MerchantPicker
           ref={refs.merchant}
           value={merchant}
+          options={{ data: options?.merchants, isError }}
           onChange={(name) => onChange({ merchant: name })}
         />
         <NameSelect
@@ -40,7 +42,7 @@ export function AnalysisFilterBar({
           label="Categoria"
           all="Todas as categorias"
           value={category}
-          options={categories}
+          options={{ data: options?.categories, isError }}
           onChange={(name) => onChange({ category: name })}
         />
         <NameSelect
@@ -48,7 +50,7 @@ export function AnalysisFilterBar({
           label="Tag"
           all="Todas as tags"
           value={tag}
-          options={tags}
+          options={{ data: options?.tags, isError }}
           isSame={sameTag}
           onChange={(name) => onChange({ tag: name })}
         />
