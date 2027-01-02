@@ -38,7 +38,7 @@
 
 ## Telas
 
-![Análise: o total do mês desenhado como uma cédula, os gastos por categoria, a evolução mês a mês e os maiores estabelecimentos](docs/screens/analise.png)
+![Resumo: o total do mês desenhado como uma cédula, os gastos por categoria, a evolução mês a mês e os maiores estabelecimentos](docs/screens/analise.png)
 
 | Enviar fatura | Extrato |
 |---|---|
@@ -54,7 +54,8 @@
 - **Lembra das suas escolhas**: um estabelecimento já categorizado vem preenchido nas próximas faturas.
 - **Entende a fatura**: as parcelas e os estornos recebem a categoria da compra, e o IOF fica ligado a ela.
 - **Organiza rápido**: busca, filtros, tags e edição de vários lançamentos de uma vez.
-- **Mostra o mês**: gastos por categoria, comparação com o mês anterior, evolução e maiores estabelecimentos.
+- **Mostra o mês**: no **Resumo**, gastos por categoria, comparação com o mês anterior, evolução recente e maiores estabelecimentos.
+- **Analisa períodos**: na **Análise**, gráficos por intervalo de faturas (`3M`, `6M`, `12M`, `Ano`, `Tudo` ou personalizado) com filtros multi-seleção por estabelecimento, categoria e tag, evolução mensal e por categoria, distribuição consolidada e ranking de estabelecimentos com recorrência e ticket médio.
 - **Aceita um agente**: um servidor MCP local, se você quiser, para perguntar sobre os gastos, categorizar em lote e importar faturas.
 - **Não adivinha com dinheiro**: o que é ambíguo fica sem ligação, ou é recusado com um aviso claro.
 
@@ -116,8 +117,10 @@ endereço vê e edita tudo: ligue o login ou proteja o acesso no proxy.
    para escolher várias faturas de uma vez e conferir todas em uma lista.
 4. No **Extrato**, dê uma categoria a cada lançamento e, se quiser, tags. Nas
    próximas faturas, os estabelecimentos já categorizados vêm preenchidos.
-5. Na **Análise**, veja o mês por categoria, a evolução e os maiores
+5. No **Resumo**, veja o mês por categoria, a evolução recente e os maiores
    estabelecimentos.
+6. Na **Análise**, acompanhe vários meses juntos com filtros multi-seleção por
+   estabelecimento, categoria e tag.
 
 Em **Categorias** você cria, renomeia e remove categorias. O nome e o usuário do
 Pocket ID mudam no link à direita do cabeçalho.

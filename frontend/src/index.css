@@ -56,6 +56,11 @@
     --color-input: var(--input);
     --color-ring: var(--ring);
     --color-chart-1: var(--chart-1);
+    --color-chart-2: var(--chart-2);
+    --color-chart-3: var(--chart-3);
+    --color-chart-4: var(--chart-4);
+    --color-chart-5: var(--chart-5);
+    --color-chart-6: var(--chart-6);
     --color-chart-muted: var(--chart-muted);
     --color-iris-start: var(--iris-start);
     --color-iris-mid: var(--iris-mid);
@@ -75,6 +80,11 @@
     --primary-foreground: #F5F7F8;
     --destructive: #A8325A;
     --chart-1: #4B4E9E;
+    --chart-2: #1F6F8B;
+    --chart-3: #A8325A;
+    --chart-4: #2D6A4F;
+    --chart-5: #9A6B2F;
+    --chart-6: #1B2A4A;
     --chart-muted: #9AA6BF;
     --iris-start: #1F6F8B;
     --iris-mid: #4B4E9E;

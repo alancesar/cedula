@@ -19,6 +19,8 @@ type EngravedBarProps = {
   /** A row grows to the right; a column, upwards. */
   direction: 'row' | 'column'
   tone?: keyof typeof colors
+  /** Explicit CSS color token when matching multi-series charts. */
+  color?: string
 }
 
 /**
@@ -33,9 +35,11 @@ export function EngravedBar({
   thickness,
   direction,
   tone = 'default',
+  color,
 }: EngravedBarProps) {
   if (cents === 0) return null
 
+  const stroke = color ?? colors[tone]
   const share = maxCents > 0 ? Math.min(1, Math.abs(cents) / maxCents) : 1
   const middle = thickness / 2
   const isRow = direction === 'row'
@@ -55,7 +59,7 @@ export function EngravedBar({
           y1={middle}
           x2="100%"
           y2={middle}
-          stroke={colors[tone]}
+          stroke={stroke}
           strokeWidth={thickness}
           strokeDasharray={`${stripe} 1.5`}
         />
@@ -79,7 +83,7 @@ export function EngravedBar({
         {...(isRow
           ? { x1: 0, y1: middle, x2: size, y2: middle }
           : { x1: middle, y1: size, x2: middle, y2: 0 })}
-        stroke={colors[tone]}
+        stroke={stroke}
         strokeWidth={thickness}
         strokeDasharray={`${stripe} 1.5`}
       />

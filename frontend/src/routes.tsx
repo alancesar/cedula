@@ -1,6 +1,7 @@
 import type { RouteObject } from 'react-router'
 import { AppLayout, type PageHandle } from '@/components/AppLayout'
 import { AnalysisPage } from '@/pages/AnalysisPage'
+import { AnalyticsPage } from '@/pages/AnalyticsPage'
 import { CategoriesPage } from '@/pages/CategoriesPage'
 import { EnterPage } from '@/pages/EnterPage'
 import { ErrorPage } from '@/pages/ErrorPage'
@@ -14,6 +15,11 @@ export const pages: RouteObject[] = [
   {
     index: true,
     element: <AnalysisPage />,
+    handle: { uploadLink: 'with-statements' } satisfies PageHandle,
+  },
+  {
+    path: 'analise',
+    element: <AnalyticsPage />,
     handle: { uploadLink: 'with-statements' } satisfies PageHandle,
   },
   {

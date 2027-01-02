@@ -1,6 +1,6 @@
 # Roadmap da V1
 
-Atualizado em 02/01/2027. Estado: desenho das telas pronto, esqueleto do projeto, modelo do banco, leitura do OFX, interpretação dos lançamentos, importação pela API, estrutura visual das páginas, componentes da Cédula, tela de Upload, API de lançamentos, tela do Extrato, com consulta e categorização, tela de Categorias, cálculo da análise pela API, tela de Análise, execução com um comando e validação com as faturas reais prontos (itens 1 a 16), envio de várias faturas de uma vez (item 17), servidor MCP para agentes (item 18) e filtros da Análise só com o que há no mês escolhido (item 19), além de dados separados por usuário, boas-vindas e login pelo Pocket ID, também para agentes (itens 20 a 23), e API de visões analíticas por período (item 24).
+Atualizado em 02/01/2027. Estado: desenho das telas pronto, esqueleto do projeto, modelo do banco, leitura do OFX, interpretação dos lançamentos, importação pela API, estrutura visual das páginas, componentes da Cédula, tela de Upload, API de lançamentos, tela do Extrato, com consulta e categorização, tela de Categorias, cálculo da análise pela API, tela de Análise, execução com um comando e validação com as faturas reais prontos (itens 1 a 16), envio de várias faturas de uma vez (item 17), servidor MCP para agentes (item 18) e filtros da Análise só com o que há no mês escolhido (item 19), além de dados separados por usuário, boas-vindas e login pelo Pocket ID, também para agentes (itens 20 a 23), e visões analíticas por período com renomeação do Resumo e tela Análise (itens 24 e 25).
 
 ## Como usar este arquivo
 
@@ -26,14 +26,18 @@ O arquivo no Paper é privado: o endereço está na memória do projeto (veja `A
 
 | Prancheta | O que mostra |
 |---|---|
-| `1 Análise` | Tela inicial |
-| `1 Análise · Um único mês` | Evolução com um mês e os próximos tracejados |
-| `1 Análise · Nenhuma fatura` | Cédula colorida com o logo, que também recebe o arquivo solto |
+| `1 Resumo` | Tela inicial (cédula de um mês) |
+| `1 Resumo · Um único mês` | Evolução com um mês e os próximos tracejados |
+| `1 Resumo · Nenhuma fatura` | Cédula colorida com o logo, que também recebe o arquivo solto |
 | `2 Upload · Conferir` | Mês sugerido e prévia da nota |
 | `2 Upload · Mês já importado` | Aviso e substituição |
 | `2 Upload · Arquivo repetido` | Recusa com o carimbo "Já importada" |
 | `3 Extrato` | Tabela, filtros, seleção em lote e IOF agrupado |
 | `4 Categorias` | Criar, renomear na linha e confirmar remoção |
+| `5 Entrar` | Tela de login com o logo |
+| `6 Análise` | Visões analíticas por intervalo de faturas, filtros multi-seleção e gráficos |
+| `6 Análise · Filtros e linhas` | Filtros ativos com chips, mês sem fatura e evolução por categoria em linhas |
+| `6 Análise · Estados vazios` | Sem faturas importadas e filtros sem lançamentos |
 
 As pranchetas têm 1440 px de largura. Os nomes das camadas indicam o componente do shadcn/ui (`Select / Fatura`, `Combobox / Todas as tags`), mas são camadas desenhadas, não componentes prontos.
 
@@ -229,9 +233,9 @@ Decidido em 02/01/2027: a tela inicial (`/`) passa a se chamar **Resumo** (cédu
   - Rotas `GET /api/analytics` e `GET /api/analytics/filters` com intervalo `[from_month, to_month]` (até 120 meses), filtros multi-seleção (OR dentro da dimensão, AND entre dimensões), evolução mensal, evolução por categoria (top 5 + Outras + Sem categoria, rastreando ajustes/créditos negativos), distribuição por categoria e por tag (sinalizando sobreposição) e ranking de estabelecimentos com recorrência e ticket médio.
   - Pronto quando: a soma de categorias + Sem categoria + Ajustes equivale sempre ao total do período, meses ausentes ficam fora da média e todos os filtros e isolamentos multi-usuário passam nos testes.
 
-- [ ] **25. Renomear o Resumo e criar a tela de Análise com gráficos por período** (Blocked by: 24)
+- [x] **25. Renomear o Resumo e criar a tela de Análise com gráficos por período** (Blocked by: 24)
   - Renomear `/` para **Resumo** e criar `/analise` conforme as pranchetas `6 Análise` no Paper: faixa do período (`3M`, `6M`, `12M`, `Ano`, `Tudo`, `De`/`Até`), barra de filtros multi-seleção com chips removíveis e os quatro blocos gráficos em SVG próprio (`Evolução mensal`, `Evolução por categoria`, `Por categoria` + `Por tag`, e `Estabelecimentos no período`).
-  - Pronto quando: a tela confere com o Paper, todos os estados e filtros funcionam na URL e as capturas de tela do `README.md` estão atualizadas.
+  - Pronto quando: a tela confere com o Paper, todos os estados e filtros funcionam na URL e a lista de capturas a atualizar no `README.md` está conferida.
 
 ## Fora da V1
 

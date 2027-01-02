@@ -6,7 +6,8 @@ import { sessionQuery, useSignOut } from '@/lib/session-api'
 import { cn } from '@/lib/utils'
 
 const links = [
-  { to: '/', label: 'Análise' },
+  { to: '/', label: 'Resumo' },
+  { to: '/analise', label: 'Análise' },
   { to: '/extrato', label: 'Extrato' },
   { to: '/categorias', label: 'Categorias' },
 ]
