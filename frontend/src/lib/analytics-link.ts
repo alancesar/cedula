@@ -102,8 +102,10 @@ export function presetRange(
       return { from: addMonths(newest, -5), to: newest }
     case '12M':
       return { from: addMonths(newest, -11), to: newest }
-    case 'year':
-      return { from: `${newest.slice(0, 4)}-01`, to: newest }
+    case 'year': {
+      const year = newest.slice(0, 4)
+      return { from: `${year}-01`, to: `${year}-12` }
+    }
     case 'all':
       return { from: oldest, to: newest }
   }
@@ -133,7 +135,12 @@ export function activePreset(
   from: string,
   to: string,
   statements: { month: string }[],
+  preferred?: PeriodPreset | null,
 ): PeriodPreset | null {
+  if (preferred) {
+    const range = presetRange(preferred, statements)
+    if (range && range.from === from && range.to === to) return preferred
+  }
   for (const preset of presets) {
     const range = presetRange(preset, statements)
     if (range && range.from === from && range.to === to) return preset

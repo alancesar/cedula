@@ -293,6 +293,17 @@ describe('Análise por período (/analise)', () => {
     expect(within(monthlySection).getByRole('link', { name: /Abrir mês no Resumo/ })).toBeTruthy()
     expect(within(categorySection).getByRole('link', { name: /Abrir mês no Resumo/ })).toBeTruthy()
 
+    // Hovering another month must NOT change the selected month; clicking MUST (in both charts).
+    for (const section of [monthlySection, categorySection]) {
+      const link = () => within(section).getByRole('link', { name: /Abrir mês no Resumo/ })
+      expect(link().getAttribute('href')).toBe('/?mes=2027-06')
+      const janSlot = section.querySelector('svg g[data-month="2027-01"]')!
+      fireEvent.mouseEnter(janSlot)
+      expect(link().getAttribute('href')).toBe('/?mes=2027-06')
+      fireEvent.click(janSlot)
+      expect(link().getAttribute('href')).toBe('/?mes=2027-01')
+    }
+
     // Sort merchants by "Mais compras": Padaria Aurora (28 compras) moves to row 1!
     const table = screen.getByRole('table', { name: 'Estabelecimentos no período' })
     const firstRowBefore = within(table).getAllByRole('row')[1]
@@ -347,13 +358,30 @@ describe('Análise por período (/analise)', () => {
     const router = openAnalytics('/analise?de=2027-01&ate=2027-06&categoria=Mercado', (url) => {
       if (url.pathname === '/api/statements') return Response.json(sampleStatements)
       if (url.pathname === '/api/analytics/filters') return Response.json(sampleOptions)
-      if (url.pathname === '/api/analytics') return Response.json(makeAnalytics())
+      if (url.pathname === '/api/analytics') {
+        const from = url.searchParams.get('from_month') ?? '2027-01'
+        const to = url.searchParams.get('to_month') ?? '2027-06'
+        const imported = sampleStatements
+          .map((s) => s.month)
+          .filter((m) => m >= from && m <= to)
+          .reverse()
+        return Response.json(
+          makeAnalytics({
+            period: { from_month: from, to_month: to, imported_months: imported, missing_months: [] },
+          }),
+        )
+      }
       return Response.json({})
     })
 
     const btn3m = await screen.findByRole('button', { name: '3M' })
     fireEvent.click(btn3m)
     expect(router.state.location.search).toContain('de=2027-04&ate=2027-06')
+
+    const btnYear = screen.getByRole('button', { name: 'Ano' })
+    fireEvent.click(btnYear)
+    expect(router.state.location.search).toContain('de=2027-01&ate=2027-12')
+    expect(btnYear.getAttribute('aria-pressed')).toBe('true')
 
     fireEvent.click(screen.getByRole('button', { name: /Só .*sem categoria/ }))
     expect(router.state.location.search).toContain('sem-categoria=1')

@@ -16,6 +16,7 @@ import { analyticsViewQuery, type AnalyticsView } from '@/lib/analytics-api'
 import {
   isAnalyticsFiltered,
   readAnalyticsFilters,
+  resolveRange,
   toggleFilterValue,
   writeAnalyticsFilters,
   type AnalyticsFilters,
@@ -136,7 +137,7 @@ export function AnalyticsPage() {
               <div className={dimmed}>
                 <PeriodNote
                   analytics={analytics}
-                  range={range}
+                  range={resolveRange(filters, data.statements) ?? range}
                   statements={data.statements}
                   onRangeChange={({ from, to }) => change({ from, to })}
                 />

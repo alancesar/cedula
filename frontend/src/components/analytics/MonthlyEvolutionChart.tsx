@@ -188,9 +188,9 @@ export function MonthlyEvolutionChart({
               return (
                 <g
                   key={slot.month}
-                  onMouseEnter={() => setSelectedMonth(slot.month)}
+                  data-month={slot.month}
                   onClick={() => setSelectedMonth(slot.month)}
-                  className="cursor-pointer"
+                  className="cursor-pointer transition-opacity hover:opacity-80"
                 >
                   <rect
                     x={step * index}
@@ -226,9 +226,9 @@ export function MonthlyEvolutionChart({
             return (
               <g
                 key={slot.month}
-                onMouseEnter={() => setSelectedMonth(slot.month)}
+                data-month={slot.month}
                 onClick={() => setSelectedMonth(slot.month)}
-                className="cursor-pointer"
+                className="cursor-pointer transition-opacity hover:opacity-80"
               >
                 <rect
                   x={step * index}
@@ -314,7 +314,6 @@ export function MonthlyEvolutionChart({
                     fill={isActive ? strokeColor : 'var(--color-card)'}
                     stroke={isActive ? 'var(--color-card)' : strokeColor}
                     strokeWidth="2.5"
-                    onMouseEnter={() => setSelectedMonth(slot.month)}
                     onClick={() => setSelectedMonth(slot.month)}
                     className="cursor-pointer"
                   />

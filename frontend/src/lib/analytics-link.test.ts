@@ -76,7 +76,7 @@ describe('atalhos de período', () => {
     expect(presetRange('3M', months)).toEqual({ from: '2027-04', to: '2027-06' })
     expect(presetRange('6M', months)).toEqual({ from: '2027-01', to: '2027-06' })
     expect(presetRange('12M', months)).toEqual({ from: '2026-07', to: '2027-06' })
-    expect(presetRange('year', months)).toEqual({ from: '2027-01', to: '2027-06' })
+    expect(presetRange('year', months)).toEqual({ from: '2027-01', to: '2027-12' })
     expect(presetRange('all', months)).toEqual({ from: '2026-06', to: '2027-06' })
   })
 
@@ -86,11 +86,17 @@ describe('atalhos de período', () => {
     expect(resolveRange(noAnalyticsFilters, two)).toEqual({ from: '2027-02', to: '2027-03' })
   })
 
-  test('identifica qual atalho corresponde ao intervalo atual', () => {
+  test('identifica qual atalho corresponde ao intervalo atual e respeita o clicado em empates', () => {
     expect(activePreset('2027-04', '2027-06', months)).toBe('3M')
     expect(activePreset('2027-01', '2027-06', months)).toBe('6M')
     expect(activePreset('2026-07', '2027-06', months)).toBe('12M')
+    expect(activePreset('2027-01', '2027-12', months)).toBe('year')
     expect(activePreset('2026-06', '2027-06', months)).toBe('all')
     expect(activePreset('2027-02', '2027-05', months)).toBeNull()
+
+    // In December, 12M and Ano share the same range: preferred breaks the tie.
+    const dec = [{ month: '2026-12' }, { month: '2026-01' }]
+    expect(activePreset('2026-01', '2026-12', dec, 'year')).toBe('year')
+    expect(activePreset('2026-01', '2026-12', dec, '12M')).toBe('12M')
   })
 })

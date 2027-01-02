@@ -189,9 +189,9 @@ export function CategoryEvolutionChart({
                   return (
                     <g
                       key={slot.month}
-                      onMouseEnter={() => setSelectedMonth(slot.month)}
+                      data-month={slot.month}
                       onClick={() => setSelectedMonth(slot.month)}
-                      className="cursor-pointer"
+                      className="cursor-pointer transition-opacity hover:opacity-80"
                     >
                       <rect
                         x={step * slotIdx}
@@ -214,7 +214,24 @@ export function CategoryEvolutionChart({
                   )
                 }
 
-                if (mode !== 'stacked') return null
+                if (mode !== 'stacked') {
+                  return (
+                    <g
+                      key={slot.month}
+                      data-month={slot.month}
+                      onClick={() => setSelectedMonth(slot.month)}
+                      className="cursor-pointer"
+                    >
+                      <rect
+                        x={step * slotIdx}
+                        y={0}
+                        width={step}
+                        height={chartHeight}
+                        fill="transparent"
+                      />
+                    </g>
+                  )
+                }
 
                 const positiveSlices = colored.filter(
                   ({ series }) => series.points[dataIdx] > 0,
@@ -226,9 +243,9 @@ export function CategoryEvolutionChart({
                 return (
                   <g
                     key={slot.month}
-                    onMouseEnter={() => setSelectedMonth(slot.month)}
+                    data-month={slot.month}
                     onClick={() => setSelectedMonth(slot.month)}
-                    className="cursor-pointer"
+                    className="cursor-pointer transition-opacity hover:opacity-80"
                   >
                     <rect
                       x={step * slotIdx}
@@ -294,7 +311,6 @@ export function CategoryEvolutionChart({
                             fill={isActive ? color : 'var(--color-card)'}
                             stroke={isActive ? 'var(--color-card)' : color}
                             strokeWidth="2.5"
-                            onMouseEnter={() => setSelectedMonth(slot.month)}
                             onClick={() => setSelectedMonth(slot.month)}
                             className="cursor-pointer"
                           />

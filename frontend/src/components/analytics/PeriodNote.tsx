@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { EngravedTotal } from '@/components/cedula/EngravedTotal'
 import { Background, Band } from '@/components/cedula/Guilloche'
 import {
@@ -40,7 +41,8 @@ export function PeriodNote({
   statements: ListedStatement[]
   onRangeChange: (next: MonthRange) => void
 }) {
-  const currentPreset = activePreset(range.from, range.to, statements)
+  const [preferredPreset, setPreferredPreset] = useState<PeriodPreset | null>(null)
+  const currentPreset = activePreset(range.from, range.to, statements, preferredPreset)
   const monthOptions = buildMonthOptions(statements, range)
   const period = analytics.period
   const importedCount = period?.imported_months.length ?? 0
@@ -72,7 +74,10 @@ export function PeriodNote({
                     aria-pressed={isActive}
                     onClick={() => {
                       const next = presetRange(id, statements)
-                      if (next) onRangeChange(next)
+                      if (next) {
+                        setPreferredPreset(id)
+                        onRangeChange(next)
+                      }
                     }}
                     className={cn(
                       'flex h-8 items-center rounded-[3px] px-3 text-sm outline-offset-2 outline-ring focus-visible:outline-2',
@@ -90,9 +95,10 @@ export function PeriodNote({
             <div className="flex flex-wrap items-center gap-2">
               <Select
                 value={range.from}
-                onValueChange={(from) =>
+                onValueChange={(from) => {
+                  setPreferredPreset(null)
                   onRangeChange({ from, to: from > range.to ? from : range.to })
-                }
+                }}
               >
                 <SelectTrigger
                   aria-label="Mês inicial"
@@ -111,9 +117,10 @@ export function PeriodNote({
               <span className="text-sm font-medium text-muted-foreground">até</span>
               <Select
                 value={range.to}
-                onValueChange={(to) =>
+                onValueChange={(to) => {
+                  setPreferredPreset(null)
                   onRangeChange({ from: to < range.from ? to : range.from, to })
-                }
+                }}
               >
                 <SelectTrigger
                   aria-label="Mês final"
