@@ -11,7 +11,7 @@ export function NotFoundPage() {
           to="/"
           className="font-semibold text-foreground underline underline-offset-4 outline-offset-4 outline-ring focus-visible:outline-2"
         >
-          Ir para a Análise
+          Ir para o Resumo
         </Link>
       </p>
     </>

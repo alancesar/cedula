@@ -55,7 +55,8 @@ const uploadLink = () =>
   within(screen.getByRole('banner')).queryByRole('link', { name: 'Enviar fatura' })
 
 const screens = [
-  { path: '/', title: 'Análise', current: ['Análise'], upload: true },
+  { path: '/', title: 'Resumo', current: ['Resumo'], upload: true },
+  { path: '/analise', title: 'Análise', current: ['Análise'], upload: true },
   { path: '/extrato', title: 'Extrato', current: ['Extrato'], upload: true },
   { path: '/extrato/', title: 'Extrato', current: ['Extrato'], upload: true },
   { path: '/categorias', title: 'Categorias', current: ['Categorias'], upload: true },
@@ -97,9 +98,10 @@ test('o cabeçalho leva a todas as páginas', () => {
   const nav = screen.getByRole('navigation', { name: 'Principal' })
 
   for (const [name, path] of [
+    ['Análise', '/analise'],
     ['Extrato', '/extrato'],
     ['Categorias', '/categorias'],
-    ['Análise', '/'],
+    ['Resumo', '/'],
   ]) {
     fireEvent.click(within(nav).getByRole('link', { name }))
     expect(router.state.location.pathname).toBe(path)

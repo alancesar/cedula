@@ -768,7 +768,7 @@ describe('nenhuma fatura', () => {
   test('convida a enviar, sem filtros nem o botão do cabeçalho', async () => {
     await open('/?tag=feira&mes=2027-03')
     expect(status()).toBe('Nenhuma fatura por aqui')
-    expect(screen.getAllByRole('heading').map((each) => each.textContent)).toEqual(['Análise'])
+    expect(screen.getAllByRole('heading').map((each) => each.textContent)).toEqual(['Resumo'])
     expect(screen.queryByRole('link', { name: 'Enviar fatura' })).toBeNull()
     expect(screen.queryByRole('search')).toBeNull()
     const click = vi.spyOn(fileInput(), 'click').mockImplementation(() => {})

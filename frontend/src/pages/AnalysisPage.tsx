@@ -135,7 +135,7 @@ export function AnalysisPage() {
   return (
     // Paper has the note right under the header, without the layout's space.
     <div className="-mt-10" ref={pageRef} onFocus={onFocus}>
-      <PageTitle isHidden>Análise</PageTitle>
+      <PageTitle isHidden>Resumo</PageTitle>
       <p role="status" className="sr-only">
         {status}
       </p>
