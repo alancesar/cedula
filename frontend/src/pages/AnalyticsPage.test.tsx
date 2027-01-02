@@ -267,6 +267,19 @@ describe('Análise por período (/analise)', () => {
       return Response.json({})
     })
 
+    // In Barras mode, clicking a non-highest month highlights ONLY that single bar.
+    const monthlyHeading = await screen.findByRole('heading', { name: 'Evolução mensal' })
+    const monthlySectionInitial = monthlyHeading.closest('section')!
+    expect(
+      monthlySectionInitial.querySelectorAll('svg line[stroke="var(--color-foreground)"]'),
+    ).toHaveLength(1)
+    fireEvent.click(monthlySectionInitial.querySelector('svg g[data-month="2027-01"]')!)
+    expect(
+      monthlySectionInitial.querySelectorAll('svg line[stroke="var(--color-foreground)"]'),
+    ).toHaveLength(1)
+    // Reset to 2027-06 before subsequent assertions.
+    fireEvent.click(monthlySectionInitial.querySelector('svg g[data-month="2027-06"]')!)
+
     const lineBtn = await screen.findByRole('button', { name: 'Linha' })
     fireEvent.click(lineBtn)
     expect(lineBtn.getAttribute('aria-pressed')).toBe('true')

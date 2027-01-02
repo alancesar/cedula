@@ -182,7 +182,6 @@ export function MonthlyEvolutionChart({
             const cx = Math.round(step * index + step / 2)
             const isMissing = slot.total_cents === null
             const isActive = slot.month === activeMonth
-            const isHighest = slot.month === highestMonth && importedCount >= 2
 
             if (isMissing) {
               return (
@@ -246,7 +245,7 @@ export function MonthlyEvolutionChart({
                     stroke={
                       isNegative
                         ? 'var(--color-chart-muted)'
-                        : isActive || isHighest
+                        : isActive
                           ? 'var(--color-foreground)'
                           : 'var(--color-chart-1)'
                     }
@@ -270,9 +269,9 @@ export function MonthlyEvolutionChart({
                       y={labelY}
                       textAnchor="middle"
                       fontSize="14"
-                      fontWeight={isActive || isHighest ? 700 : 500}
+                      fontWeight={isActive ? 700 : 500}
                       fill={
-                        isActive || isHighest
+                        isActive
                           ? 'var(--color-foreground)'
                           : 'var(--color-muted-foreground)'
                       }
