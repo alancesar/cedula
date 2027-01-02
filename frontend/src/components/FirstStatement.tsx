@@ -13,11 +13,14 @@ import { cn } from '@/lib/utils'
 export function FirstStatement({
   heading,
   onChosen,
+  isBranded,
   children,
 }: {
   heading: ReactNode
   /** Before the page changes to Upload. */
   onChosen?: () => void
+  /** The app's logo on the note, as at the entrance. */
+  isBranded?: boolean
   /** Below the button. */
   children?: ReactNode
 }) {
@@ -37,7 +40,7 @@ export function FirstStatement({
 
   return (
     <div className={cn('outline-offset-4 outline-chart-1', isDragging && 'outline-2')}>
-      <InklessNote>
+      <InklessNote isBranded={isBranded}>
         {heading}
         <div className="flex flex-wrap items-center gap-x-5 gap-y-2 pt-3">
           <input

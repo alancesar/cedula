@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react'
+import logo from '@/assets/logo.svg'
 import { cn } from '@/lib/utils'
 import { EngravedTotal } from './EngravedTotal'
 import { Background, Band, Rosette } from './Guilloche'
@@ -122,18 +123,43 @@ export function StripNote({
   )
 }
 
-/** The note before anything is printed on it: there is no statement yet. */
-export function InklessNote({ children }: { children: ReactNode }) {
+/**
+ * The note before a month is printed on it. Gray and dashed, except with the logo,
+ * which comes in color like the note of a month.
+ */
+export function InklessNote({
+  children,
+  isBranded = false,
+}: {
+  children: ReactNode
+  /** The app's logo where the rosette is: at the entrance and on the empty home page. */
+  isBranded?: boolean
+}) {
   return (
-    <div className="@container/note relative h-130 w-full shrink-0 overflow-clip border-[1.5px] border-dashed border-chart-muted bg-card">
-      <Background inkless className="absolute top-0 left-0 h-130 w-[1722px]" />
-      <Band inkless className="absolute top-2 left-0" />
-      <Band inkless className="absolute bottom-2 left-0" />
-      <Rosette inkless className="absolute top-17 right-11 @max-[1024px]/note:hidden" />
-      <div
-        aria-hidden="true"
-        className="absolute top-49.5 right-43.5 size-30 rounded-full border border-chart-muted bg-card @max-[1024px]/note:hidden"
-      />
+    <div
+      className={cn(
+        '@container/note relative h-130 w-full shrink-0 overflow-clip bg-card',
+        isBranded ? 'border border-foreground' : 'border-[1.5px] border-dashed border-chart-muted',
+      )}
+    >
+      <Background inkless={!isBranded} className="absolute top-0 left-0 h-130 w-[1722px]" />
+      <Band inkless={!isBranded} className="absolute top-2 left-0" />
+      <Band inkless={!isBranded} className="absolute bottom-2 left-0" />
+      {isBranded ? (
+        <img
+          src={logo}
+          alt=""
+          className="absolute top-17 right-11 size-95 @max-[1024px]/note:hidden"
+        />
+      ) : (
+        <>
+          <Rosette inkless className="absolute top-17 right-11 @max-[1024px]/note:hidden" />
+          <div
+            aria-hidden="true"
+            className="absolute top-49.5 right-43.5 size-30 rounded-full border border-chart-muted bg-card @max-[1024px]/note:hidden"
+          />
+        </>
+      )}
       <div className="absolute inset-y-0 right-109 left-16 flex max-w-160 flex-col items-start justify-center gap-5 @max-[1024px]/note:right-16">
         {children}
       </div>

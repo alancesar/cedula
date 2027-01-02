@@ -51,7 +51,7 @@ export function LoginPage({ need }: { need: LoginNeed }) {
           <p>{failures[failure] ?? unknownFailure}</p>
         </Notice>
       )}
-      <InklessNote>
+      <InklessNote isBranded>
         <p className="text-[18px]/7">{texts[need]}</p>
         <Button asChild size="lg">
           <a href={loginAddress(next)}>Entrar com Pocket ID</a>
