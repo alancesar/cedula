@@ -28,7 +28,7 @@ O arquivo no Paper é privado: o endereço está na memória do projeto (veja `A
 |---|---|
 | `1 Análise` | Tela inicial |
 | `1 Análise · Um único mês` | Evolução com um mês e os próximos tracejados |
-| `1 Análise · Nenhuma fatura` | Cédula sem tinta, que também recebe o arquivo solto |
+| `1 Análise · Nenhuma fatura` | Cédula colorida com o logo, que também recebe o arquivo solto |
 | `2 Upload · Conferir` | Mês sugerido e prévia da nota |
 | `2 Upload · Mês já importado` | Aviso e substituição |
 | `2 Upload · Arquivo repetido` | Recusa com o carimbo "Já importada" |

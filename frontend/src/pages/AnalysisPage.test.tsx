@@ -776,6 +776,20 @@ describe('nenhuma fatura', () => {
     expect(click).toHaveBeenCalledOnce()
   })
 
+  test('mostra o mesmo logo da tela de entrar, no lugar da roseta sem tinta', async () => {
+    await open()
+    const note = screen.getByRole('button', { name: 'Escolher arquivo OFX' }).closest('[class*="@container/note"]')!
+
+    // Decoration: the header already says the name.
+    const logo = note.querySelector('img')!
+    expect(logo.getAttribute('alt')).toBe('')
+    expect(logo.getAttribute('src')).toContain('logo')
+    expect(note.querySelector('svg[viewBox="0 0 380 380"], .rounded-full')).toBeNull()
+    // In color, like the note of a month.
+    expect(note.querySelectorAll('svg[stroke^="url("]')).toHaveLength(3)
+    expect(note.classList).not.toContain('border-dashed')
+  })
+
   test.each([
     ['escolhido', () => pick(ofx('marco.ofx'))],
     ['solto', () => drop([ofx('marco.ofx')])],

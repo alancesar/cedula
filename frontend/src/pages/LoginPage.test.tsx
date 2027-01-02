@@ -152,6 +152,25 @@ test.each([
   expect(loginAddress()).toBe('/api/auth/login?next=%2F')
 })
 
+test('a tela de entrar mostra o logo no lugar da roseta sem tinta', async () => {
+  isSignedIn = false
+  await open('/')
+
+  const button = await screen.findByRole('link', { name: 'Entrar com Pocket ID' })
+  const note = button.closest('main')!
+
+  // Decoration: the header already says the name.
+  const logo = note.querySelector('img')!
+  expect(logo.getAttribute('alt')).toBe('')
+  expect(logo.getAttribute('src')).toContain('logo')
+  expect(logo.classList).toContain('@max-[1024px]/note:hidden')
+  expect(note.querySelector('svg[viewBox="0 0 380 380"], .rounded-full')).toBeNull()
+  // In color, like the note of a month.
+  expect(note.querySelectorAll('svg[stroke^="url("]')).toHaveLength(3)
+  expect(note.querySelector('.border-dashed')).toBeNull()
+  expect(note.querySelector('[class*="@container/note"]')!.classList).toContain('border-foreground')
+})
+
 test('quem já entrou não fica na tela de entrar', async () => {
   expect(at(await open('/entrar?falha=expirou'))).toBe('/')
 })

@@ -4,6 +4,7 @@ import { FirstStatement } from '@/components/FirstStatement'
 export function EmptyAnalysis({ title }: { title: string }) {
   return (
     <FirstStatement
+      isBranded
       heading={
         <>
           <p className="font-display text-[72px]/[76px] font-extrabold tracking-[-0.025em]">
