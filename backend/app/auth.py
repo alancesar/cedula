@@ -48,12 +48,8 @@ class LoginGate:
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
         path = scope["path"] if scope["type"] == "http" else ""
+        # `/mcp` asks for a token of its own: see agent_auth.py.
         folder = path.split("/")[1] if path.startswith("/") else ""
-        if folder == "mcp":
-            # An agent cannot sign in yet.
-            refusal = _refuse(404, "not_found", "Não disponível com o login ligado.")
-            await refusal(scope, receive, send)
-            return
         if folder != "api":
             await self.app(scope, receive, send)
             return

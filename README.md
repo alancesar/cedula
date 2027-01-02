@@ -181,7 +181,7 @@ faturas não pode receber esses dados.
 - Cada entrada vale por 7 dias. Quem perde o acesso no Pocket ID ainda usa a sessão
   aberta até ela vencer.
 - **Sair** encerra a sessão da Cédula, não a do Pocket ID.
-- Com o login ligado, a Cédula ainda não aceita [agentes](#usar-com-um-agente).
+- Com o login ligado, o [agente](#com-o-login-ligado) também entra pelo Pocket ID.
 - Sem as variáveis, ela volta a ter um só usuário, com os mesmos dados de antes. Os das
   outras contas continuam no banco, sem aparecer.
 - Se o endereço do Pocket ID mudar, as contas serão outras: ele faz parte da
@@ -189,11 +189,9 @@ faturas não pode receber esses dados.
 
 ## Usar com um agente
 
-Só sem o [login](#login-e-várias-pessoas), por enquanto.
-
 A Cédula também é um servidor [MCP](https://modelcontextprotocol.io), em
-<http://127.0.0.1:8000/mcp>, enquanto `make run` estiver aberto. No Claude Code,
-conecte uma vez:
+<http://127.0.0.1:8000/mcp>, enquanto `make run` estiver aberto. Sem o
+[login](#login-e-várias-pessoas), no Claude Code, conecte uma vez:
 
 ```sh
 claude mcp add --scope user --transport http cedula http://127.0.0.1:8000/mcp
@@ -202,6 +200,28 @@ claude mcp add --scope user --transport http cedula http://127.0.0.1:8000/mcp
 Outros clientes servem, se rodarem neste computador e aceitarem MCP por HTTP. Um
 serviço na nuvem, como o claude.ai, não alcança este endereço.
 
+### Com o login ligado
+
+O agente entra com a conta de quem o conecta e vê só os dados dessa pessoa. Antes,
+ela precisa ter entrado uma vez pela página.
+
+No Pocket ID:
+
+1. Ligue **APIs** em **Administration → Configuration → Features**.
+2. Em **Administration → APIs**, crie uma API cujo **Resource URI** é o endereço
+   público seguido de `/mcp`, como `https://cedula.example.com/mcp`.
+3. Crie um cliente OIDC **público**, só para o agente, com o endereço de retorno
+   `http://localhost:8080/callback`.
+4. Na API, em **Clients**, adicione esse cliente e ligue **On behalf of people**.
+
+No Claude Code, conecte com o ID desse cliente e, dentro dele, autentique em `/mcp`:
+
+```sh
+claude mcp add --scope user --transport http --client-id ID_DO_CLIENTE --callback-port 8080 cedula https://cedula.example.com/mcp
+```
+
+Com o login, o agente não importa faturas: envie pela página.
+
 Exemplos do que pedir:
 
 - "Quanto gastei por categoria nos últimos três meses? O que mais cresceu?"
@@ -209,7 +229,7 @@ Exemplos do que pedir:
 - "Marque os lançamentos do hotel com a tag férias."
 - "Importe a fatura que está em `/caminho/da/fatura.ofx`."
 
-O agente informa o caminho do arquivo, e a Cédula o lê: um anexo de e-mail precisa
+Sem o login, o agente informa o caminho do arquivo, e a Cédula o lê: um anexo de e-mail precisa
 ser salvo no computador antes. Substituir uma fatura e remover uma categoria só são
 possíveis na página.
 

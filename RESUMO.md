@@ -70,7 +70,7 @@ Estados que valem desenhar: nenhuma fatura importada, lançamentos sem categoria
 - Ferramentas para analisar gastos, editar categorias e tags em lote, criar e renomear categorias e importar faturas novas, com as mesmas regras das telas.
 - A fatura é enviada pelo caminho do arquivo neste computador, e só é importado o arquivo que foi conferido na prévia.
 - Substituir fatura e remover categoria ficam só na página.
-- Só este computador acessa. O que o agente consulta vai para o serviço do modelo que ele usa; por isso, conectar é escolha do usuário.
+- Sem login, só este computador acessa, e a fatura é enviada pelo caminho do arquivo. Com login, o agente entra pelo Pocket ID, vê só os dados de quem o conectou e não importa faturas. O que o agente consulta vai para o serviço do modelo que ele usa; por isso, conectar é escolha do usuário.
 
 ## Stack
 
