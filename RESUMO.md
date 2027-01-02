@@ -57,11 +57,12 @@ Fica para depois: entradas, salários e rendas (V2); mais cartões (V2); orçame
 
 1. **Upload**: escolha de um ou mais arquivos, mês sugerido, confirmação, aviso de duplicado ou de substituição. Com vários, uma lista única; cada substituição é marcada na sua linha.
 2. **Extrato**: tabela como a fatura, com filtros, edição de categoria e tags (individual e em lote) e IOF agrupado.
-3. **Análise**: distribuição do mês por categoria e evolução mês a mês, com filtros por estabelecimento, categoria e tag, que listam só o que aparece no mês escolhido.
-4. **Categorias**: criar, renomear e remover.
-5. **Boas-vindas**: no primeiro uso, nome e usuário do Pocket ID (opcionais), categorias iniciais e primeira fatura. Dá para pular, e não volta a aparecer. Com login, não pede nome nem usuário, e pergunta a quem usava sem login se os dados guardados são seus.
-6. **Identificação**: o nome e o usuário do Pocket ID, para mudar depois. Só sem login.
-7. **Entrar**: com login, no lugar de qualquer tela, para quem ainda não entrou ou teve a sessão encerrada.
+3. **Resumo**: cédula de um único mês fechado com distribuição por categoria, evolução de 6 meses e maiores estabelecimentos, com filtros por estabelecimento, categoria e tag que listam só o que aparece no mês escolhido.
+4. **Análise**: visões analíticas por intervalo de faturas (`3M`, `6M`, `12M`, `Ano`, `Tudo` ou intervalo personalizado), com filtros multi-seleção por estabelecimento, categoria, tag e sem categoria, e quatro blocos gráficos: evolução mensal (barras ou linha), evolução por categoria (empilhado ou linhas), distribuição no período por categoria e por tag (sinalizando sobreposição), e estabelecimentos no período (recorrência, compras, ticket médio e total).
+5. **Categorias**: criar, renomear e remover.
+6. **Boas-vindas**: no primeiro uso, nome e usuário do Pocket ID (opcionais), categorias iniciais e primeira fatura. Dá para pular, e não volta a aparecer. Com login, não pede nome nem usuário, e pergunta a quem usava sem login se os dados guardados são seus.
+7. **Identificação**: o nome e o usuário do Pocket ID, para mudar depois. Só sem login.
+8. **Entrar**: com login, no lugar de qualquer tela, para quem ainda não entrou ou teve a sessão encerrada.
 
 Estados que valem desenhar: nenhuma fatura importada, lançamentos sem categoria, um único mês no gráfico de evolução.
 

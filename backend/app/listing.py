@@ -173,26 +173,66 @@ def list_transactions(session: Session, filters: Filters) -> list[Group]:
     return matching_groups(session, filters, months)
 
 
+@dataclass(frozen=True, slots=True)
+class MultiFilters:
+    """OR within each list, AND across dimensions. Empty values filter nothing."""
+
+    search: str | None = None
+    merchants: tuple[str, ...] = ()
+    categories: tuple[str, ...] = ()
+    tags: tuple[str, ...] = ()
+    uncategorized: bool = False
+
+
 def matching_groups(
     session: Session, filters: Filters, months: Collection[date] | None
 ) -> list[Group]:
     """Like list_transactions, in these months, or in all of them, instead of one."""
-    if filters.category is not None:
-        find_category(session, filters.category)
-    if filters.merchant is not None and filters.merchant not in set(
-        # Compared here for the same reason as in find_category.
-        session.scalars(select(Merchant.name))
-    ):
-        raise ApiError(
-            404,
-            "unknown_merchant",
-            "Este estabelecimento não foi encontrado nas faturas importadas.",
-        )
-    wanted_tag = None
-    if filters.tag is not None:
-        wanted_tag = tag_key(clean_tag(filters.tag))
-        if wanted_tag not in map(tag_key, session.scalars(select(Tag.name))):
-            raise unknown_tag()
+    return matching_groups_multi(
+        session,
+        MultiFilters(
+            search=filters.search,
+            merchants=() if filters.merchant is None else (filters.merchant,),
+            categories=() if filters.category is None else (filters.category,),
+            tags=() if filters.tag is None else (filters.tag,),
+            uncategorized=filters.uncategorized,
+        ),
+        months,
+    )
+
+
+def matching_groups_multi(
+    session: Session, filters: MultiFilters, months: Collection[date] | None
+) -> list[Group]:
+    """Multi-select variant of matching_groups sharing its IOF and tag rules."""
+    wanted_categories = set(filters.categories)
+    if wanted_categories:
+        existing_categories = set(session.scalars(select(Category.name)))
+        for name in filters.categories:
+            if name not in existing_categories:
+                raise ApiError(
+                    404,
+                    "unknown_category",
+                    "Esta categoria não existe mais. Atualize a página.",
+                )
+    wanted_merchants = set(filters.merchants)
+    if wanted_merchants:
+        existing_merchants = set(session.scalars(select(Merchant.name)))
+        for name in filters.merchants:
+            if name not in existing_merchants:
+                raise ApiError(
+                    404,
+                    "unknown_merchant",
+                    "Este estabelecimento não foi encontrado nas faturas importadas.",
+                )
+    wanted_tags: set[str] = set()
+    if filters.tags:
+        existing_tags = set(map(tag_key, session.scalars(select(Tag.name))))
+        for name in filters.tags:
+            key = tag_key(clean_tag(name))
+            if key not in existing_tags:
+                raise unknown_tag()
+            wanted_tags.add(key)
     is_searching = bool(filters.search and filters.search.strip())
     search = _folded(filters.search or "")
     if is_searching and not search:
@@ -204,12 +244,12 @@ def matching_groups(
         # its own, and each amount must count in only one.
         related = (line, main)
         return (
-            (filters.category is None or line.category == filters.category)
-            and (filters.merchant is None or main.merchant == filters.merchant)
+            (not wanted_categories or line.category in wanted_categories)
+            and (not wanted_merchants or main.merchant in wanted_merchants)
             and (not filters.uncategorized or is_uncategorized(line))
             and (
-                wanted_tag is None
-                or any(wanted_tag == tag_key(tag) for x in related for tag in x.tags)
+                not wanted_tags
+                or any(tag_key(tag) in wanted_tags for x in related for tag in x.tags)
             )
             and (
                 not search

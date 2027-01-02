@@ -1,6 +1,6 @@
 # Roadmap da V1
 
-Atualizado em 01/01/2027. Estado: desenho das telas pronto, esqueleto do projeto, modelo do banco, leitura do OFX, interpretação dos lançamentos, importação pela API, estrutura visual das páginas, componentes da Cédula, tela de Upload, API de lançamentos, tela do Extrato, com consulta e categorização, tela de Categorias, cálculo da análise pela API, tela de Análise, execução com um comando e validação com as faturas reais prontos (itens 1 a 16), envio de várias faturas de uma vez (item 17), servidor MCP para agentes (item 18) e filtros da Análise só com o que há no mês escolhido (item 19), além de dados separados por usuário, boas-vindas e login pelo Pocket ID, também para agentes (itens 20 a 23).
+Atualizado em 02/01/2027. Estado: desenho das telas pronto, esqueleto do projeto, modelo do banco, leitura do OFX, interpretação dos lançamentos, importação pela API, estrutura visual das páginas, componentes da Cédula, tela de Upload, API de lançamentos, tela do Extrato, com consulta e categorização, tela de Categorias, cálculo da análise pela API, tela de Análise, execução com um comando e validação com as faturas reais prontos (itens 1 a 16), envio de várias faturas de uma vez (item 17), servidor MCP para agentes (item 18) e filtros da Análise só com o que há no mês escolhido (item 19), além de dados separados por usuário, boas-vindas e login pelo Pocket ID, também para agentes (itens 20 a 23), e API de visões analíticas por período (item 24).
 
 ## Como usar este arquivo
 
@@ -58,7 +58,12 @@ Para ler medidas e cores, use as ferramentas do Paper (`get_guide` com `paper-mc
 | `--color-primary-foreground` | `#F5F7F8` | Texto do botão principal |
 | `--color-destructive` | `#A8325A` | Pendências, substituição, remoção e número de série |
 | `--color-chart-1` | `#4B4E9E` | Barras e mês selecionado |
-| `--color-chart-muted` | `#9AA6BF` | Outros meses |
+| `--color-chart-2` | `#1F6F8B` | Segunda série em gráficos multicategoria |
+| `--color-chart-3` | `#A8325A` | Terceira série em gráficos multicategoria |
+| `--color-chart-4` | `#2D6A4F` | Quarta série em gráficos multicategoria |
+| `--color-chart-5` | `#9A6B2F` | Quinta série em gráficos multicategoria |
+| `--color-chart-6` | `#1B2A4A` | Sexta série em gráficos multicategoria |
+| `--color-chart-muted` | `#9AA6BF` | Outros meses e "Outras" categorias |
 | `--color-iris-start`, `-mid`, `-end` | `#1F6F8B`, `#4B4E9E`, `#A8325A` | Degradê do guilhochê, com paradas em 0, 52% e 100% |
 | `--font-sans` | Hanken Grotesk | Interface |
 | `--font-display` | Bodoni Moda | Títulos, totais e marca |
@@ -215,6 +220,18 @@ Decidido em 01/01/2027: cada pessoa vê só os próprios dados, em um banco úni
 - [x] **23. Autenticar os agentes** (Blocked by: 22)
   - Com o login ligado, `/mcp` exige um token do Pocket ID, e o agente vê só os dados de quem o conectou. Importar por caminho fica só no modo sem login.
   - Pronto quando: um token sem a audiência da Cédula é recusado, e dois usuários recebem cada um o seu.
+
+## Visões analíticas por período
+
+Decidido em 02/01/2027: a tela inicial (`/`) passa a se chamar **Resumo** (cédula de um único mês) e nasce a tela **Análise** (`/analise`) orientada a intervalo de faturas fechadas, com filtros multi-seleção e gráficos em SVG próprio na estética gravada da Cédula, sem novas dependências.
+
+- [x] **24. Calcular as visões analíticas por período pela API** (Blocked by: 13, 19, 20)
+  - Rotas `GET /api/analytics` e `GET /api/analytics/filters` com intervalo `[from_month, to_month]` (até 120 meses), filtros multi-seleção (OR dentro da dimensão, AND entre dimensões), evolução mensal, evolução por categoria (top 5 + Outras + Sem categoria, rastreando ajustes/créditos negativos), distribuição por categoria e por tag (sinalizando sobreposição) e ranking de estabelecimentos com recorrência e ticket médio.
+  - Pronto quando: a soma de categorias + Sem categoria + Ajustes equivale sempre ao total do período, meses ausentes ficam fora da média e todos os filtros e isolamentos multi-usuário passam nos testes.
+
+- [ ] **25. Renomear o Resumo e criar a tela de Análise com gráficos por período** (Blocked by: 24)
+  - Renomear `/` para **Resumo** e criar `/analise` conforme as pranchetas `6 Análise` no Paper: faixa do período (`3M`, `6M`, `12M`, `Ano`, `Tudo`, `De`/`Até`), barra de filtros multi-seleção com chips removíveis e os quatro blocos gráficos em SVG próprio (`Evolução mensal`, `Evolução por categoria`, `Por categoria` + `Por tag`, e `Estabelecimentos no período`).
+  - Pronto quando: a tela confere com o Paper, todos os estados e filtros funcionam na URL e as capturas de tela do `README.md` estão atualizadas.
 
 ## Fora da V1
 
