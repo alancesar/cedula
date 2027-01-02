@@ -120,7 +120,7 @@ export function AnalysisPage() {
         data?.statements.some(({ month }) => month === chosenMonth)
       ? `Carregando a fatura de ${monthName(chosenMonth)}…`
       : 'Atualizando…'
-  const failure = error && errorText(error, 'Não foi possível mostrar a análise')
+  const failure = error && errorText(error, 'Não foi possível mostrar o resumo')
   const dimmed = isPlaceholderData ? 'opacity-50' : undefined
   const retry = (
     <Button aria-disabled={isFetching} onClick={() => void refetch()} className="mt-3">
@@ -278,6 +278,6 @@ export function AnalysisPage() {
 
 const Loading = () => (
   <div className="flex h-99 items-center border-[1.5px] border-dashed border-chart-muted bg-card px-12">
-    <p className="text-muted-foreground">Carregando a análise…</p>
+    <p className="text-muted-foreground">Carregando o resumo…</p>
   </div>
 )

@@ -174,7 +174,7 @@ test('enquanto a leitura vazia é refeita, nada diz que não há fatura', async 
   await settle()
 
   expect(at(router)).toBe('/')
-  expect(screen.getByText('Carregando a análise…')).toBeTruthy()
+  expect(screen.getByText('Carregando o resumo…')).toBeTruthy()
   expect(screen.queryByText('Nenhuma fatura por aqui')).toBeNull()
 
   answer()
@@ -230,7 +230,7 @@ test('enquanto não se sabe, a Análise vazia não aparece', async () => {
 
   expect(at(router)).toBe('/')
   expect(screen.queryByText('Nenhuma fatura por aqui')).toBeNull()
-  expect(screen.getByText('Carregando a análise…')).toBeTruthy()
+  expect(screen.getByText('Carregando o resumo…')).toBeTruthy()
 
   await release()
   expect(at(router)).toBe('/boas-vindas')
