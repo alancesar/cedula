@@ -131,7 +131,7 @@ test.each([
   [1, 1, 'Compare a partir da segunda fatura'],
   // Another statement exists, too far away for the chart.
   [1, 2, null],
-  [2, 2, 'Média de R$ 12,34'],
+  [2, 2, 'Média de R$ 12'],
 ])('ao lado de "Mês a mês", com %d meses no gráfico e %d faturas: %s', (listed, all, text) => {
   const months = Array.from({ length: listed }, (_, i) => ({ month: `2027-0${i + 1}`, total_cents: 1 }))
   expect(evolutionText(analysis({ months, average_cents: 1234 }), all)).toBe(text)

@@ -98,7 +98,7 @@ export function evolutionText(
 ): string | null {
   if (statementCount === 1) return 'Compare a partir da segunda fatura'
   if (months.length < 2 || average_cents === null) return null
-  return `Média de R$ ${formatAmount(average_cents)}`
+  return `Média de R$ ${columnText(average_cents)}`
 }
 
 /** "64 lançamentos, de 18/11 a 18/12", or how many of them the filters found. */

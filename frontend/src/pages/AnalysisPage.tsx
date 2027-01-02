@@ -38,6 +38,24 @@ const seeAll: Record<UnknownFilter, string> = {
 
 const heading = 'font-display text-2xl font-extrabold'
 
+/** A title whose amounts are written without the symbol: the unit goes beside it. */
+const AmountsTitle = ({
+  id,
+  hasAmounts = true,
+  children,
+}: {
+  id: string
+  hasAmounts?: boolean
+  children: string
+}) => (
+  <div className="flex items-baseline gap-2">
+    <h2 id={id} className={heading}>
+      {children}
+    </h2>
+    {hasAmounts && <span className="text-sm text-muted-foreground">em R$</span>}
+  </div>
+)
+
 export function AnalysisPage() {
   const [params, setParams] = useSearchParams()
   const filters = readAnalysisFilters(params)
@@ -216,9 +234,9 @@ export function AnalysisPage() {
               // the bars would be too short to compare.
               <div className={cn('flex flex-wrap justify-between gap-x-12 gap-y-11 pt-12', dimmed)}>
                 <section className="flex max-w-190 min-w-0 flex-[1_1_35rem] flex-col gap-4.5">
-                  <h2 id="para-onde-foi" className={heading}>
+                  <AmountsTitle id="para-onde-foi" hasAmounts={hasSpending}>
                     Para onde foi
-                  </h2>
+                  </AmountsTitle>
                   {hasSpending ? (
                     <CategoryBars analysis={analysis} labelledBy="para-onde-foi" />
                   ) : (
@@ -231,9 +249,7 @@ export function AnalysisPage() {
                 <div className="flex w-114 shrink-0 flex-col gap-11">
                   <section className="flex flex-col gap-4.5">
                     <div className="flex items-baseline justify-between gap-4">
-                      <h2 id="mes-a-mes" className={heading}>
-                        Mês a mês
-                      </h2>
+                      <AmountsTitle id="mes-a-mes">Mês a mês</AmountsTitle>
                       <p className="text-sm text-muted-foreground">
                         {evolutionText(analysis, data.statements.length)}
                       </p>
@@ -246,9 +262,7 @@ export function AnalysisPage() {
                   </section>
                   {analysis.merchants.length > 0 && (
                     <section className="flex flex-col gap-2.5">
-                      <h2 id="onde-mais-gastei" className={heading}>
-                        Onde mais gastei
-                      </h2>
+                      <AmountsTitle id="onde-mais-gastei">Onde mais gastei</AmountsTitle>
                       <TopMerchants merchants={analysis.merchants} labelledBy="onde-mais-gastei" />
                     </section>
                   )}

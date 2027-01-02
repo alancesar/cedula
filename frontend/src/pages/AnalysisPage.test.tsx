@@ -195,7 +195,10 @@ describe('com dados', () => {
       'junho de 2027, sem fatura',
       'julho de 2027, sem fatura',
     ])
-    expect(screen.getByText('Média de R$ 245,05')).toBeTruthy()
+    expect(screen.getByText('Média de R$ 245')).toBeTruthy()
+    // The amounts carry no symbol: each title says the unit, without being renamed by it.
+    for (const name of ['Para onde foi', 'Mês a mês', 'Onde mais gastei'])
+      expect(screen.getByRole('heading', { name }).nextElementSibling?.textContent).toBe('em R$')
     expect(texts('Onde mais gastei')).toEqual([
       'Oficina Trilho, Parcela 2 de 5, R$ 150,00',
       'Editora Lumen, 1 compra, R$ 82,80',
@@ -327,7 +330,7 @@ describe('filtros', () => {
     comparison: 'R$ 28,29 a mais',
     rows: ['Mercado, 72% do total, R$ 52,30', 'Sem categoria, 28% do total, R$ 19,99'],
     months: ['fevereiro de 2027, R$ 44,00', 'março de 2027, R$ 72,29, mês escolhido'],
-    average: 'Média de R$ 58,15',
+    average: 'Média de R$ 58',
     merchants: ['Quitanda do Porto, 1 compra, R$ 52,30', 'Quitanda da Vila, 1 compra, R$ 19,99'],
     pending: '1 lançamento sem categoria, somando R$ 19,99',
   }
@@ -364,7 +367,7 @@ describe('filtros', () => {
       comparison: 'R$ 8,30 a mais',
       rows: ['Mercado, 100% do total, R$ 52,30'],
       months: ['fevereiro de 2027, R$ 44,00', 'março de 2027, R$ 52,30, mês escolhido'],
-      average: 'Média de R$ 48,15',
+      average: 'Média de R$ 48',
       merchants: ['Quitanda do Porto, 1 compra, R$ 52,30'],
       pending: undefined,
     })
@@ -452,6 +455,8 @@ describe('filtros', () => {
     expect(status()).toBe(message)
     expect(list('Para onde foi')).toBeNull()
     expect(list('Onde mais gastei')).toBeNull()
+    // No amounts under the title, so no unit beside it.
+    expect(screen.getByRole('heading', { name: 'Para onde foi' }).nextElementSibling).toBeNull()
     await press('Limpar filtros')
     expect(url()).toBe('mes=2027-02')
     expect(total()).toBe('R$ 200,00')
