@@ -133,5 +133,6 @@ jobs:
           status() { curl -s -o /dev/null -w '%{http_code}' -H "Host: cedula.example.test" "$@"; }
           [ "$(status http://127.0.0.1:18001/api/health)" = "200" ]
           [ "$(status http://127.0.0.1:18001/api/categories)" = "401" ]
-          [ "$(status -X POST http://127.0.0.1:18001/mcp)" = "404" ]
+          [ "$(status -X POST http://127.0.0.1:18001/mcp)" = "401" ]
+          [ "$(status http://127.0.0.1:18001/.well-known/oauth-protected-resource/mcp)" = "200" ]
           [ "$(status -H "Accept: text/html" http://127.0.0.1:18001/extrato)" = "200" ]
