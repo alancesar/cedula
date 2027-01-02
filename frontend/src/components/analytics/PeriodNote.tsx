@@ -80,7 +80,7 @@ export function PeriodNote({
                       }
                     }}
                     className={cn(
-                      'flex h-8 items-center rounded-[3px] px-3 text-sm outline-offset-2 outline-ring focus-visible:outline-2',
+                      'flex h-8 cursor-pointer items-center rounded-[3px] px-3 text-sm outline-offset-2 outline-ring focus-visible:outline-2',
                       isActive
                         ? 'bg-primary font-semibold text-primary-foreground'
                         : 'font-medium text-muted-foreground hover:text-foreground',
@@ -102,7 +102,7 @@ export function PeriodNote({
               >
                 <SelectTrigger
                   aria-label="Mês inicial"
-                  className="gap-2.5 border-input bg-card font-medium data-[size=default]:h-10"
+                  className="cursor-pointer gap-2.5 border-input bg-card font-medium data-[size=default]:h-10"
                 >
                   <SelectValue>{monthName(range.from)}</SelectValue>
                 </SelectTrigger>
@@ -124,7 +124,7 @@ export function PeriodNote({
               >
                 <SelectTrigger
                   aria-label="Mês final"
-                  className="gap-2.5 border-input bg-card font-medium data-[size=default]:h-10"
+                  className="cursor-pointer gap-2.5 border-input bg-card font-medium data-[size=default]:h-10"
                 >
                   <SelectValue>{monthName(range.to)}</SelectValue>
                 </SelectTrigger>

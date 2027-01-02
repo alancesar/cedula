@@ -111,7 +111,7 @@ export function PeriodDistribution({
                       : onToggleCategory(row.name)
                   }
                   className={cn(
-                    'py-1 pr-3 text-left font-medium wrap-anywhere outline-offset-2 outline-ring hover:underline focus-visible:outline-2',
+                    'cursor-pointer py-1 pr-3 text-left font-medium wrap-anywhere outline-offset-2 outline-ring hover:underline focus-visible:outline-2',
                     row.tone === 'destructive' && 'text-destructive',
                   )}
                 >
@@ -184,7 +184,7 @@ export function PeriodDistribution({
                       type="button"
                       onClick={() => onToggleTag(tag.name)}
                       className={cn(
-                        'max-w-full truncate rounded-sm px-2.5 py-0.75 text-[14px]/4.5 font-medium outline-offset-2 outline-ring focus-visible:outline-2',
+                        'max-w-full cursor-pointer truncate rounded-sm px-2.5 py-0.75 text-[14px]/4.5 font-medium outline-offset-2 outline-ring focus-visible:outline-2',
                         isSelected
                           ? 'bg-primary text-primary-foreground'
                           : 'bg-accent text-foreground hover:bg-accent/80',

@@ -123,7 +123,7 @@ export function MonthlyEvolutionChart({
                 aria-pressed={mode === id}
                 onClick={() => setMode(id)}
                 className={cn(
-                  'flex h-7 items-center rounded-[3px] px-3 text-[14px]/4.5 outline-offset-2 outline-ring focus-visible:outline-2',
+                  'flex h-7 cursor-pointer items-center rounded-[3px] px-3 text-[14px]/4.5 outline-offset-2 outline-ring focus-visible:outline-2',
                   mode === id
                     ? 'bg-primary font-semibold text-primary-foreground'
                     : 'font-medium text-muted-foreground hover:text-foreground',

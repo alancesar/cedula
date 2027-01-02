@@ -106,7 +106,7 @@ export function AnalyticsFilterBar({
             aria-pressed={filters.uncategorized}
             onClick={toggleUncategorized}
             className={cn(
-              'flex h-10 items-center rounded-sm border px-3.5 text-sm outline-offset-2 outline-ring focus-visible:outline-2',
+              'flex h-10 cursor-pointer items-center rounded-sm border px-3.5 text-sm outline-offset-2 outline-ring focus-visible:outline-2',
               filters.uncategorized
                 ? 'border-destructive bg-accent font-semibold text-destructive'
                 : 'border-input bg-card font-medium text-foreground hover:bg-accent/50',
@@ -121,7 +121,7 @@ export function AnalyticsFilterBar({
             <button
               type="button"
               onClick={onClear}
-              className="border-b border-muted-foreground text-sm font-semibold text-muted-foreground outline-offset-4 outline-ring hover:text-foreground focus-visible:outline-2"
+              className="cursor-pointer border-b border-muted-foreground text-sm font-semibold text-muted-foreground outline-offset-4 outline-ring hover:text-foreground focus-visible:outline-2"
             >
               Limpar filtros
             </button>
@@ -183,7 +183,7 @@ function FilterChip({ label, onRemove }: { label: string; onRemove: () => void }
         type="button"
         aria-label={`Remover filtro ${label}`}
         onClick={onRemove}
-        className="rounded-xs p-0.5 text-muted-foreground outline-ring hover:text-foreground focus-visible:outline-2"
+        className="cursor-pointer rounded-xs p-0.5 text-muted-foreground outline-ring hover:text-foreground focus-visible:outline-2"
       >
         <X aria-hidden="true" className="size-3.5" />
       </button>

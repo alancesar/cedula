@@ -79,7 +79,7 @@ export function PeriodMerchants({
               aria-pressed={sort === id}
               onClick={() => setSort(id)}
               className={cn(
-                'flex h-7 items-center rounded-[3px] px-3 text-[14px]/4.5 outline-offset-2 outline-ring focus-visible:outline-2',
+                'flex h-7 cursor-pointer items-center rounded-[3px] px-3 text-[14px]/4.5 outline-offset-2 outline-ring focus-visible:outline-2',
                 sort === id
                   ? 'bg-primary font-semibold text-primary-foreground'
                   : 'font-medium text-muted-foreground hover:text-foreground',
@@ -128,7 +128,7 @@ export function PeriodMerchants({
                     <button
                       type="button"
                       onClick={() => onToggleMerchant(merchant.name)}
-                      className="text-left outline-offset-2 outline-ring hover:underline focus-visible:outline-2"
+                      className="cursor-pointer text-left outline-offset-2 outline-ring hover:underline focus-visible:outline-2"
                     >
                       {merchant.name}
                     </button>

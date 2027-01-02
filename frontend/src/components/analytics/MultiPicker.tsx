@@ -61,7 +61,7 @@ export function MultiPicker({
           aria-label={label}
           title={selected.length > 0 ? selected.join(', ') : allLabel}
           className={cn(
-            'flex h-10 max-w-64 items-center gap-2.5 rounded-sm border px-3.5 text-sm outline-offset-2 outline-ring focus-visible:outline-2',
+            'flex h-10 max-w-64 cursor-pointer items-center gap-2.5 rounded-sm border px-3.5 text-sm outline-offset-2 outline-ring focus-visible:outline-2',
             hasSelection
               ? 'border-chart-1 bg-accent font-semibold text-foreground'
               : 'border-input bg-card font-medium text-foreground hover:bg-accent/50',
