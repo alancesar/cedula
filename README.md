@@ -38,7 +38,9 @@
 
 ## Telas
 
-![Resumo: o total do mês desenhado como uma cédula, os gastos por categoria, a evolução mês a mês e os maiores estabelecimentos](docs/screens/analise.png)
+![Resumo: o total do mês desenhado como uma cédula, os gastos por categoria, a evolução mês a mês e os maiores estabelecimentos](docs/screens/resumo.png)
+
+![Análise: total e indicadores do período, filtros multi-seleção, evolução mensal e evolução por categoria em seis faturas](docs/screens/analise.png)
 
 | Enviar fatura | Extrato |
 |---|---|

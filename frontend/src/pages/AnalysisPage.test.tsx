@@ -647,7 +647,7 @@ describe('erros e atualização', () => {
   test.each<[string, Reply, string]>([
     ['fora do ar', 'down', 'Não foi possível falar com o aplicativo'],
     ['com um erro 500', { body: 'x', status: 500 }, 'Não foi possível falar com o aplicativo'],
-    ['com uma recusa', refusal('database_busy', 503), 'Não foi possível mostrar a análise'],
+    ['com uma recusa', refusal('database_busy', 503), 'Não foi possível mostrar o resumo'],
   ])('API %s: avisa, e tentar de novo mostra a página', async (_name, answer, title) => {
     override = () => answer
     await open()
