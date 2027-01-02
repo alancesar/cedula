@@ -292,10 +292,18 @@ def test_with_a_login_the_page_opens_and_the_api_does_not(
     with TestClient(app, PUBLIC_URL, headers=BROWSER, follow_redirects=False) as client:
         for path in ("/", "/extrato", "/entrar?falha=expirou"):
             assert client.get(path).text == PAGE
-        for path in ("/api/statements", "/api/nada", "/api", "/mcp", "/mcp/x"):
+        for path in ("/api/statements", "/api/nada", "/api"):
             response = client.get(path)
             assert response.status_code in (401, 404)
             assert "code" in response.json()
+        # Not the page either, though the browser accepts it.
+        response = client.get("/mcp/x")
+        assert response.status_code == 404
+        assert response.json() == {"detail": "Not Found"}
+        # Agents are answered as OAuth says.
+        response = client.get("/mcp")
+        assert response.status_code == 401
+        assert response.json()["error"] == "invalid_token"
         assert client.get("/api/auth/login").status_code == 303
 
 

@@ -65,7 +65,8 @@ class PageRules:
         folder = parts[0] if parts else ""
         # The address of the MCP server itself needs the Accept, and never falls back.
         if scope["path"] != MCP_PATH and (
-            folder in ("api", "mcp", "assets") or (parts and "." in parts[-1])
+            folder in ("api", "mcp", "assets", ".well-known")
+            or (parts and "." in parts[-1])
         ):
             # Without Accept, FastAPI does not fall back to the page.
             headers = [pair for pair in scope["headers"] if pair[0] != b"accept"]

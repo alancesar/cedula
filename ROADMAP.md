@@ -1,6 +1,6 @@
 # Roadmap da V1
 
-Atualizado em 01/01/2027. Estado: desenho das telas pronto, esqueleto do projeto, modelo do banco, leitura do OFX, interpretação dos lançamentos, importação pela API, estrutura visual das páginas, componentes da Cédula, tela de Upload, API de lançamentos, tela do Extrato, com consulta e categorização, tela de Categorias, cálculo da análise pela API, tela de Análise, execução com um comando e validação com as faturas reais prontos (itens 1 a 16), envio de várias faturas de uma vez (item 17), servidor MCP para agentes (item 18) e filtros da Análise só com o que há no mês escolhido (item 19).
+Atualizado em 01/01/2027. Estado: desenho das telas pronto, esqueleto do projeto, modelo do banco, leitura do OFX, interpretação dos lançamentos, importação pela API, estrutura visual das páginas, componentes da Cédula, tela de Upload, API de lançamentos, tela do Extrato, com consulta e categorização, tela de Categorias, cálculo da análise pela API, tela de Análise, execução com um comando e validação com as faturas reais prontos (itens 1 a 16), envio de várias faturas de uma vez (item 17), servidor MCP para agentes (item 18) e filtros da Análise só com o que há no mês escolhido (item 19), além de dados separados por usuário, boas-vindas e login pelo Pocket ID, também para agentes (itens 20 a 23).
 
 ## Como usar este arquivo
 
@@ -212,7 +212,7 @@ Decidido em 01/01/2027: cada pessoa vê só os próprios dados, em um banco úni
   - Com o login ligado, `/mcp` fica fechado até o item 23.
   - Pronto quando: com o login ligado, nenhuma rota da API responde dados sem sessão, e o vínculo mantém o usuário e todas as linhas.
 
-- [ ] **23. Autenticar os agentes** (Blocked by: 22)
+- [x] **23. Autenticar os agentes** (Blocked by: 22)
   - Com o login ligado, `/mcp` exige um token do Pocket ID, e o agente vê só os dados de quem o conectou. Importar por caminho fica só no modo sem login.
   - Pronto quando: um token sem a audiência da Cédula é recusado, e dois usuários recebem cada um o seu.
 

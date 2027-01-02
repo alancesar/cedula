@@ -196,11 +196,11 @@ def test_the_upload_is_refused_without_reading_it(client):
     assert response.status_code == 401
 
 
-def test_agents_are_refused_while_they_cannot_sign_in(client, provider):
+def test_the_session_of_the_page_does_not_let_an_agent_in(client, provider):
     sign_in(client, provider)
 
     for method in ("GET", "POST"):
-        assert client.request(method, "/mcp", json={}).status_code == 404
+        assert client.request(method, "/mcp", json={}).status_code == 401
 
 
 @pytest.mark.parametrize("cookie", ["", "x", "é", "a" * 5000])

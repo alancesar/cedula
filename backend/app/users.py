@@ -129,6 +129,14 @@ def signed_in_user(engine: Engine, token: str, issuer: str) -> int | None:
         )
 
 
+def account_of(engine: Engine, issuer: str, subject: str) -> int | None:
+    """The user of this identity, if it has signed in before."""
+    with AccountSession(engine) as session, session.begin():
+        return session.scalar(
+            select(User.id).where(User.issuer == issuer, User.subject == subject)
+        )
+
+
 def sign_out(engine: Engine, token: str) -> None:
     with AccountSession(engine) as session, session.begin():
         session.execute(

@@ -7,10 +7,11 @@ from fastapi.middleware.trustedhost import TrustedHostMiddleware
 from starlette.routing import Route
 
 from app import analysis, auth, categories, session, statements, transactions
+from app.agent_auth import PocketIdVerifier
 from app.auth_config import HOST_PATTERN, LOCAL_HOSTS, auth_config
 from app.database import create_db_engine, database_url
 from app.errors import add_error_handlers
-from app.mcp_server import PATH, McpRoute, running_mcp_app
+from app.mcp_server import METADATA_PATH, PATH, McpRoute, running_mcp_app
 from app.oidc import Oidc
 
 
@@ -35,14 +36,15 @@ def allowed_hosts() -> list[str]:
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     app.state.engine = create_db_engine(database_url())
-    if app.state.auth is None:
-        async with running_mcp_app(
-            app.state.engine, allowed_hosts=app.state.allowed_hosts
-        ) as app.state.mcp:
-            yield
-    else:
+    verifier = None
+    if app.state.auth is not None:
         app.state.oidc = Oidc(app.state.auth)
+        verifier = PocketIdVerifier(app.state.engine, app.state.oidc, app.state.auth)
+    async with running_mcp_app(
+        app.state.engine, allowed_hosts=app.state.allowed_hosts, verifier=verifier
+    ) as app.state.mcp:
         yield
+    if verifier is not None:
         app.state.oidc.close()
     app.state.engine.dispose()
 
@@ -72,8 +74,10 @@ def create_app(*, with_docs: bool = True) -> FastAPI:
     app.include_router(categories.router)
     app.include_router(analysis.router)
     app.include_router(session.router)
-    if config is None:
-        app.router.routes.append(Route(PATH, McpRoute()))
+    app.router.routes.append(Route(PATH, McpRoute()))
+    if config is not None:
+        # Where an agent finds out that it signs in at Pocket ID (RFC 9728).
+        app.router.routes.append(Route(METADATA_PATH, McpRoute()))
 
     @app.get("/api/health")
     def read_health() -> dict[str, str]:

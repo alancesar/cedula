@@ -25,6 +25,8 @@ MAX_REQUESTS = 5
 LEEWAY_SECONDS = 60
 # A token can name any key, so an unknown one must not ask for them every time.
 KEYS_SECONDS = 60
+# After a read that failed. Each try can take as long as the timeout.
+RETRY_KEYS_SECONDS = 10
 MAX_TEXT = 255
 
 
@@ -68,6 +70,7 @@ class Oidc:
         self._found: _Provider | None = None
         self._keys: dict[str, jwt.PyJWK] = {}
         self._keys_read_at: float | None = None
+        self._keys_failed_at: float | None = None
 
     def close(self) -> None:
         self._client.close()
@@ -124,8 +127,21 @@ class Oidc:
             name=_text(claims.get("name")),
         )
 
+    def access_claims(self, token: str, *, audience: str) -> dict[str, Any]:
+        """The claims of an access token that was made for `audience`."""
+        try:
+            kind = jwt.get_unverified_header(token).get("typ")
+        except jwt.PyJWTError:
+            raise OidcError("The access token cannot be read.") from None
+        # RFC 9068. Without it, an ID token could pass for an access token.
+        if not isinstance(kind, str) or kind.lower().removeprefix("application/") != (
+            "at+jwt"
+        ):
+            raise OidcError("The token is not an access token.")
+        return self._decode(token, audience, "access token")
+
     def forget_keys(self) -> None:
-        self._keys_read_at = None
+        self._keys_read_at = self._keys_failed_at = None
 
     @property
     def _redirect_uri(self) -> str:
@@ -133,40 +149,52 @@ class Oidc:
 
     def _claims(self, token: str) -> dict[str, Any]:
         client_id = self._config.client_id
+        claims = self._decode(token, client_id, "ID token")
+        # With several audiences, it says for which one it was made.
+        if claims.get("azp", client_id) != client_id:
+            raise OidcError("The ID token was made for another client.")
+        return claims
+
+    def _decode(self, token: str, audience: str, kind: str) -> dict[str, Any]:
         try:
-            claims = jwt.decode(
+            return jwt.decode(
                 token,
                 self._key(jwt.get_unverified_header(token).get("kid")),
                 algorithms=ALGORITHMS,
-                audience=client_id,
+                audience=audience,
                 issuer=self._provider().issuer,
                 leeway=LEEWAY_SECONDS,
                 options={"require": ["iss", "aud", "sub", "exp", "iat"]},
             )
         except jwt.PyJWTError as error:
             raise OidcError(
-                f"The ID token was refused: {type(error).__name__}."
+                f"The {kind} was refused: {type(error).__name__}."
             ) from None
-        # With several audiences, it says for which one it was made.
-        if claims.get("azp", client_id) != client_id:
-            raise OidcError("The ID token was made for another client.")
-        return claims
 
     def _key(self, kid: object) -> jwt.PyJWK:
         if not isinstance(kid, str):
             raise OidcError("The token does not name its key.")
-        with self._lock:
-            read_at = self._keys_read_at
-            is_recent = (
-                read_at is not None and time.monotonic() - read_at < KEYS_SECONDS
-            )
-            if kid not in self._keys and not is_recent:
-                self._keys = self._read_keys()
-                self._keys_read_at = time.monotonic()
-            key = self._keys.get(kid)
+        # A known key waits for nobody: anybody can make the keys be read again.
+        key = self._keys.get(kid)
+        if key is None:
+            with self._lock:
+                key = self._keys.get(kid) or self._read_again().get(kid)
         if key is None:
             raise OidcError("The token names an unknown key.")
         return key
+
+    def _read_again(self) -> dict[str, jwt.PyJWK]:
+        """The keys of the provider, unless they were asked for just now."""
+        if _is_within(self._keys_failed_at, RETRY_KEYS_SECONDS):
+            raise OidcUnavailable("The keys could not be read a moment ago.")
+        if not _is_within(self._keys_read_at, KEYS_SECONDS):
+            try:
+                self._keys = self._read_keys()
+            except OidcError:
+                self._keys_failed_at = time.monotonic()
+                raise
+            self._keys_read_at = time.monotonic()
+        return self._keys
 
     def _read_keys(self) -> dict[str, jwt.PyJWK]:
         answer = self._json("GET", self._provider().jwks_uri)
@@ -222,6 +250,10 @@ class Oidc:
         if not isinstance(answer, dict):
             raise OidcError("The answer of the provider cannot be read.")
         return answer
+
+
+def _is_within(moment: float | None, seconds: int) -> bool:
+    return moment is not None and time.monotonic() - moment < seconds
 
 
 def _error_code(answer: object) -> str:

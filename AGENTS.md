@@ -88,6 +88,7 @@ The user merges every pull request.
 | `backend/app/categories.py`, `names.py` | Manages categories; the rules for tag and category names |
 | `backend/app/session.py` | Who is using the app, and whether they still get the welcome |
 | `backend/app/auth_config.py`, `oidc.py`, `auth.py` | The login: its variables, what is asked of Pocket ID, the routes and the gate |
+| `backend/app/agent_auth.py` | Checks the token that an agent sends to `/mcp`, with the login |
 | `backend/app/linking.py`, `adopt.py` | Gives what the app without a login holds to an account |
 | `backend/app/mcp_server.py`, `spending.py` | The tools for agents, at `/mcp`, and the totals of a period |
 | `backend/app/serve.py` | Serves the built page with the API, for `make run` |
