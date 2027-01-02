@@ -84,7 +84,7 @@ The user merges every pull request.
 | `backend/app/interpretation.py` | Type, merchant, installment and IOF links |
 | `backend/app/importing.py` | Imports and replaces statements |
 | `backend/app/listing.py`, `editing.py`, `refs.py`, `tags.py` | Lists and edits transactions |
-| `backend/app/analysis.py` | Calculates the analysis of a month |
+| `backend/app/analysis.py`, `analytics.py` | Calculates the single-month summary and multi-month period analytics |
 | `backend/app/categories.py`, `names.py` | Manages categories; the rules for tag and category names |
 | `backend/app/session.py` | Who is using the app, and whether they still get the welcome |
 | `backend/app/auth_config.py`, `oidc.py`, `auth.py` | The login: its variables, what is asked of Pocket ID, the routes and the gate |

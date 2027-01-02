@@ -6,7 +6,7 @@ from fastapi import FastAPI
 from fastapi.middleware.trustedhost import TrustedHostMiddleware
 from starlette.routing import Route
 
-from app import analysis, auth, categories, session, statements, transactions
+from app import analysis, analytics, auth, categories, session, statements, transactions
 from app.agent_auth import PocketIdVerifier
 from app.auth_config import HOST_PATTERN, LOCAL_HOSTS, auth_config
 from app.database import create_db_engine, database_url
@@ -73,6 +73,7 @@ def create_app(*, with_docs: bool = True) -> FastAPI:
     app.include_router(transactions.router)
     app.include_router(categories.router)
     app.include_router(analysis.router)
+    app.include_router(analytics.router)
     app.include_router(session.router)
     app.router.routes.append(Route(PATH, McpRoute()))
     if config is not None:
